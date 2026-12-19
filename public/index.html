@@ -82,7 +82,12 @@
           Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační, ofset, termo, nepromastitelné a kraft)
         </p>
       </div>
-      <div class="flex items-center gap-2 self-start sm:self-auto">
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <button id="btnHeaderRecord" type="button"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
+          <span id="headerRecDot" class="inline-block w-2 h-2 rounded-full bg-[var(--error)]"></span>
+          <span id="headerRecLabel">Spustit záznam</span>
+        </button>
         <button id="btnToggleTheme" type="button" title="Přepnout světlý / tmavý režim" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">◐ Motiv</button>
         <button id="btnOpenCustomModal" type="button"
           class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
@@ -108,6 +113,10 @@
       <button data-tab="catalog" type="button"
         class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
         3. Katalog rolí (do 500 mm)
+      </button>
+      <button data-tab="log" type="button"
+        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        4. Záznam &amp; Export <span id="tabLogCount" class="ml-1 font-mono text-xs opacity-80">(0)</span>
       </button>
     </nav>
 
@@ -836,6 +845,120 @@
         <p class="text-xs text-[var(--muted-foreground)]">
           Poznámka: NCR role (Giroform, Reacto) se z výroby dodávají na <strong>přesnou délku</strong> (násobky 3 500 m: 3 500 / 5 250 / 7 000 / 10 500 / 14 000 m), výsledný průměr se mírně liší podle gramáže. Ofsetové a tabelační role (Amber Preprint, Amber Graphic, Burgo) se dodávají na <strong>pevný vnější průměr</strong> (1 000 mm, 1 050 mm nebo 1 200 mm) na dutince 76 mm (u NCR též 70 mm).
         </p>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: QUERY LOG, START/STOP RECORDING & DATE-RANGE CSV EXPORT        -->
+    <!-- ===================================================================== -->
+    <div id="tab-log" class="hidden space-y-4">
+
+      <!-- Session Start / Stop Controls -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Záznam dotazů a výpočtů (Start &rarr; Konec)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Všechny ustálené výpočty ze záložky 1 i 2 se ukládají s přesným časem. Můžete spustit označenou relaci (od teď &rarr; konečný bod) nebo filtrovat od libovolného data.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btnStartRecord" type="button"
+              class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              ● Spustit záznam od teď
+            </button>
+            <button id="btnStopRecord" type="button" disabled
+              class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+              ■ Ukončit záznam (konečný bod)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Stav relace</div>
+            <div id="logSessionStatus" class="font-semibold text-[var(--foreground)] mt-0.5">Neaktivní (běží automatická historie)</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Začátek relace (Od)</div>
+            <div id="logSessionStartText" class="font-mono tabular-nums font-medium text-[var(--foreground)] mt-0.5">—</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Konečný bod relace (Do)</div>
+            <div id="logSessionEndText" class="font-mono tabular-nums font-medium text-[var(--foreground)] mt-0.5">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Date Range Filter & Export -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Od data a času</span>
+            <input id="logFromInput" type="datetime-local"
+              class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Do data a času</span>
+            <input id="logToInput" type="datetime-local"
+              class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Typ záznamu</span>
+            <select id="logTypeFilter"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="all">Všechny dotazy</option>
+              <option value="calc">Jen přepočet role</option>
+              <option value="job">Jen výpočet zakázky</option>
+            </select>
+          </label>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="btnFilterSession" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Relace</button>
+            <button id="btnFilterToday" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Dnes</button>
+            <button id="btnFilterAll" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Vše</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnSaveCurrentCalc" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
+              + Zaznamenat aktuální výpočet
+            </button>
+            <span id="logFilteredSummary" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">
+              Zobrazeno 0 záznamů
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnExportLogCsv" type="button"
+              class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              Export CSV (0)
+            </button>
+            <button id="btnClearLog" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--error)] transition cursor-pointer">
+              Vymazat historii
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2 font-medium whitespace-nowrap">Datum a čas</th>
+                <th class="py-2 px-2 font-medium">Typ</th>
+                <th class="py-2 px-2 font-medium">Výrobce &amp; papír</th>
+                <th class="py-2 px-2 font-medium">Parametry</th>
+                <th class="py-2 px-2 font-medium text-right">Délka (km)</th>
+                <th class="py-2 px-2 font-medium text-right">Hmotnost (kg)</th>
+                <th class="py-2 px-2 font-medium text-right">Zakázka / Rolí</th>
+                <th class="py-2 pl-2 font-medium text-right">Akce</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody" class="divide-y divide-[var(--border)]">
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
 

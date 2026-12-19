@@ -2,14 +2,25 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
 
     const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
     const STORAGE_COMPARE_KEY = 'paper_roll_calc_compare_v1';
+    const STORAGE_LOG_KEY = 'paper_roll_calc_log_v1';
+    const STORAGE_SESSION_KEY = 'paper_roll_calc_session_v1';
 
     let customPapers = [];
     let compareList = [];
-    let activeTab = 'calc'; // 'calc' | 'job' | 'catalog'
+    let queryLog = [];
+    let recordSession = { active: false, start: null, end: null };
+    let activeTab = 'calc'; // 'calc' | 'job' | 'catalog' | 'log'
+    let lastCalcSource = 'calc'; // 'calc' | 'job'
     let currentMode = 'dim'; // 'dim' | 'length' | 'weight'
     let dimType = 'diameter'; // 'diameter' | 'radius'
     let prevWidthUnit = 'mm';
     let lastResult = null;
+    let lastJobResult = null;
+    let isInitialized = false;
+    let lastLoggedCalcSig = '';
+    let lastLoggedJobSig = '';
+    let autoLogCalcTimer = null;
+    let autoLogJobTimer = null;
 
     // === Helpers ===
     const fmtNum = (val, decimals = 1) => {
@@ -32,6 +43,31 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       return `${n} rolí`;
     }
 
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function toDateTimeLocal(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+
+    function formatDateTimeCs(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('cs-CZ', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
     function loadStorage() {
       try {
         const c = JSON.parse(localStorage.getItem(STORAGE_CUSTOM_KEY) || '[]');
@@ -41,12 +77,33 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
         const l = JSON.parse(localStorage.getItem(STORAGE_COMPARE_KEY) || '[]');
         if (Array.isArray(l)) compareList = l;
       } catch {}
+      try {
+        const q = JSON.parse(localStorage.getItem(STORAGE_LOG_KEY) || '[]');
+        if (Array.isArray(q)) queryLog = q;
+      } catch {}
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_SESSION_KEY) || 'null');
+        if (s && typeof s === 'object') {
+          recordSession = {
+            active: Boolean(s.active),
+            start: s.start || null,
+            end: s.end || null
+          };
+        }
+      } catch {}
     }
 
     function saveStorage() {
       try {
         localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(customPapers));
         localStorage.setItem(STORAGE_COMPARE_KEY, JSON.stringify(compareList));
+      } catch {}
+    }
+
+    function saveLogStorage() {
+      try {
+        localStorage.setItem(STORAGE_LOG_KEY, JSON.stringify(queryLog));
+        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(recordSession));
       } catch {}
     }
 
@@ -68,6 +125,29 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       tabCalc: document.getElementById('tab-calc'),
       tabJob: document.getElementById('tab-job'),
       tabCatalog: document.getElementById('tab-catalog'),
+      tabLog: document.getElementById('tab-log'),
+
+      btnHeaderRecord: document.getElementById('btnHeaderRecord'),
+      headerRecDot: document.getElementById('headerRecDot'),
+      headerRecLabel: document.getElementById('headerRecLabel'),
+      tabLogCount: document.getElementById('tabLogCount'),
+
+      btnStartRecord: document.getElementById('btnStartRecord'),
+      btnStopRecord: document.getElementById('btnStopRecord'),
+      logSessionStatus: document.getElementById('logSessionStatus'),
+      logSessionStartText: document.getElementById('logSessionStartText'),
+      logSessionEndText: document.getElementById('logSessionEndText'),
+      logFromInput: document.getElementById('logFromInput'),
+      logToInput: document.getElementById('logToInput'),
+      logTypeFilter: document.getElementById('logTypeFilter'),
+      btnFilterSession: document.getElementById('btnFilterSession'),
+      btnFilterToday: document.getElementById('btnFilterToday'),
+      btnFilterAll: document.getElementById('btnFilterAll'),
+      btnSaveCurrentCalc: document.getElementById('btnSaveCurrentCalc'),
+      logFilteredSummary: document.getElementById('logFilteredSummary'),
+      btnExportLogCsv: document.getElementById('btnExportLogCsv'),
+      btnClearLog: document.getElementById('btnClearLog'),
+      logTableBody: document.getElementById('logTableBody'),
 
       manufacturerSelect: document.getElementById('manufacturerSelect'),
       gradeSelect: document.getElementById('gradeSelect'),
@@ -164,6 +244,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     // === Top-Level Tab Switching ===
     function setTab(tab) {
       activeTab = tab;
+      if (tab === 'calc' || tab === 'job') lastCalcSource = tab;
       document.querySelectorAll('.app-tab').forEach(btn => {
         const active = btn.dataset.tab === tab;
         btn.className = `app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer ${
@@ -175,7 +256,9 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       el.tabCalc.classList.toggle('hidden', tab !== 'calc');
       el.tabJob.classList.toggle('hidden', tab !== 'job');
       el.tabCatalog.classList.toggle('hidden', tab !== 'catalog');
+      el.tabLog.classList.toggle('hidden', tab !== 'log');
       if (tab === 'job') calculateJob();
+      if (tab === 'log') renderLogTable();
     }
 
     // === Catalog Rendering ===
@@ -427,6 +510,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       };
 
       renderSvg(D_mm, dOut, coreIn, width);
+      if (isInitialized) scheduleAutoLog('calc');
     }
 
     // === Independent Paper Selector for Tab 2 (Job) ===
@@ -595,6 +679,32 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       el.jobNetKm.textContent = `Čistá: ${fmtNum(netKm, 3)} km`;
       el.jobTotalKg.textContent = `${fmtNum(totalKg, 1)} kg`;
       el.jobReserveInfo.textContent = `Rezerva: +${fmtNum(reserveKm, 2)} km (+${fmtNum(reserveKg, 1)} kg)`;
+
+      const { manufacturer, grade } = getCurrentJobGrade();
+      lastJobResult = {
+        manufacturer,
+        gradeName: grade.name,
+        grammage: g,
+        thickness: t > 0 ? t : +(g * grade.bulk).toFixed(1),
+        rollWidth,
+        rollLenKm,
+        itemW: itemW > 0 ? itemW : 0,
+        cutLen,
+        gap,
+        qty,
+        lanes,
+        reservePct,
+        setupM,
+        coreWasteM,
+        netKm,
+        totalKm,
+        totalKg,
+        wholeRolls,
+        exactRolls,
+        wholeRollsTotalKg
+      };
+
+      if (isInitialized) scheduleAutoLog('job');
     }
 
     // === Live SVG Roll Cross-Section ===
@@ -786,6 +896,343 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       URL.revokeObjectURL(url);
     }
 
+    // === Query Log, Start/Stop Recording Session & Date-Range Export (Tab 4) ===
+    const MAX_LOG_ENTRIES = 2000;
+
+    function buildLogSignature(type, data) {
+      if (type === 'calc') {
+        return [
+          'calc',
+          data.manufacturer,
+          data.gradeName,
+          Math.round(data.grammage * 10),
+          Math.round(data.thickness * 10),
+          Math.round(data.D_mm * 10),
+          Math.round(data.dOut * 10),
+          Math.round(data.width * 10),
+          Math.round(data.L_km * 1000),
+          Math.round(data.M_kg * 100)
+        ].join('|');
+      }
+      return [
+        'job',
+        data.manufacturer,
+        data.gradeName,
+        Math.round(data.grammage * 10),
+        Math.round(data.rollWidth * 10),
+        Math.round(data.rollLenKm * 1000),
+        Math.round(data.itemW * 10),
+        Math.round(data.cutLen * 10),
+        Math.round(data.gap * 100),
+        Math.round(data.qty),
+        data.lanes,
+        Math.round(data.reservePct * 10),
+        Math.round(data.setupM),
+        Math.round(data.coreWasteM)
+      ].join('|');
+    }
+
+    function recordLogEntry(kind, force = false) {
+      const source = kind === 'job' ? lastJobResult : lastResult;
+      if (!source) return false;
+
+      const sig = buildLogSignature(kind, source);
+      if (!force) {
+        if (kind === 'calc' && sig === lastLoggedCalcSig) return false;
+        if (kind === 'job' && sig === lastLoggedJobSig) return false;
+      }
+
+      if (kind === 'calc') lastLoggedCalcSig = sig;
+      else lastLoggedJobSig = sig;
+
+      const entry = kind === 'calc'
+        ? {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            timestamp: new Date().toISOString(),
+            type: 'calc',
+            manufacturer: source.manufacturer,
+            gradeName: source.gradeName,
+            grammage: source.grammage,
+            thickness: source.thickness,
+            D_mm: source.D_mm,
+            dOut: source.dOut,
+            width: source.width,
+            L_km: source.L_km,
+            M_kg: source.M_kg
+          }
+        : {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            timestamp: new Date().toISOString(),
+            type: 'job',
+            manufacturer: source.manufacturer,
+            gradeName: source.gradeName,
+            grammage: source.grammage,
+            thickness: source.thickness,
+            width: source.rollWidth,
+            rollLenKm: source.rollLenKm,
+            itemW: source.itemW,
+            cutLen: source.cutLen,
+            gap: source.gap,
+            qty: source.qty,
+            lanes: source.lanes,
+            reservePct: source.reservePct,
+            L_km: source.totalKm,
+            M_kg: source.totalKg,
+            wholeRolls: source.wholeRolls,
+            exactRolls: source.exactRolls
+          };
+
+      queryLog.push(entry);
+      if (queryLog.length > MAX_LOG_ENTRIES) {
+        queryLog = queryLog.slice(queryLog.length - MAX_LOG_ENTRIES);
+      }
+      saveLogStorage();
+      updateRecordingUi();
+      if (activeTab === 'log') renderLogTable();
+      return true;
+    }
+
+    function scheduleAutoLog(kind) {
+      if (kind === 'calc') {
+        clearTimeout(autoLogCalcTimer);
+        autoLogCalcTimer = setTimeout(() => {
+          autoLogCalcTimer = null;
+          recordLogEntry('calc', false);
+        }, 1200);
+      } else {
+        clearTimeout(autoLogJobTimer);
+        autoLogJobTimer = setTimeout(() => {
+          autoLogJobTimer = null;
+          recordLogEntry('job', false);
+        }, 1200);
+      }
+    }
+
+    function flushPendingAutoLogs() {
+      if (autoLogCalcTimer) {
+        clearTimeout(autoLogCalcTimer);
+        autoLogCalcTimer = null;
+        recordLogEntry('calc', false);
+      }
+      if (autoLogJobTimer) {
+        clearTimeout(autoLogJobTimer);
+        autoLogJobTimer = null;
+        recordLogEntry('job', false);
+      }
+    }
+
+    function parseFilterTimestamp(val, isEnd = false) {
+      if (!val) return null;
+      const ms = new Date(val).getTime();
+      if (Number.isNaN(ms)) return null;
+      if (isEnd && val.length === 16) return ms + 59_999;
+      if (isEnd) return ms + 999;
+      return ms;
+    }
+
+    function getFilteredLogs() {
+      const fromMs = parseFilterTimestamp(el.logFromInput.value, false);
+      const toMs = parseFilterTimestamp(el.logToInput.value, true);
+      const typeFilter = el.logTypeFilter.value;
+
+      return queryLog.filter(entry => {
+        if (typeFilter !== 'all' && entry.type !== typeFilter) return false;
+        const ts = new Date(entry.timestamp).getTime();
+        if (fromMs !== null && ts < fromMs) return false;
+        if (toMs !== null && ts > toMs) return false;
+        return true;
+      });
+    }
+
+    function getSessionCount() {
+      if (!recordSession.start) return 0;
+      const startMs = new Date(recordSession.start).getTime();
+      const endMs = recordSession.end ? new Date(recordSession.end).getTime() : Infinity;
+      return queryLog.filter(e => {
+        const ts = new Date(e.timestamp).getTime();
+        return ts >= startMs && ts <= endMs;
+      }).length;
+    }
+
+    function updateRecordingUi() {
+      if (el.tabLogCount) {
+        el.tabLogCount.textContent = `(${queryLog.length})`;
+      }
+
+      const sessionCount = getSessionCount();
+      if (recordSession.active) {
+        el.btnHeaderRecord.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--error)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--error)] transition cursor-pointer flex items-center gap-1.5';
+        el.headerRecDot.className = 'inline-block w-2 h-2 rounded-full bg-[var(--error)] animate-pulse';
+        el.headerRecLabel.textContent = `Ukončit záznam (${sessionCount})`;
+
+        el.btnStartRecord.disabled = true;
+        el.btnStartRecord.classList.add('opacity-40', 'cursor-not-allowed');
+        el.btnStopRecord.disabled = false;
+
+        el.logSessionStatus.textContent = `Probíhá záznam (${sessionCount} dotazů v relaci)`;
+        el.logSessionStatus.className = 'font-semibold text-[var(--error)] mt-0.5';
+      } else {
+        el.btnHeaderRecord.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5';
+        el.headerRecDot.className = 'inline-block w-2 h-2 rounded-full bg-[var(--error)]';
+        el.headerRecLabel.textContent = 'Spustit záznam';
+
+        el.btnStartRecord.disabled = false;
+        el.btnStartRecord.classList.remove('opacity-40', 'cursor-not-allowed');
+        el.btnStopRecord.disabled = true;
+
+        if (recordSession.start && recordSession.end) {
+          el.logSessionStatus.textContent = `Dokončená relace (${sessionCount} dotazů) — připraveno k exportu`;
+          el.logSessionStatus.className = 'font-semibold text-[var(--primary)] mt-0.5';
+        } else {
+          el.logSessionStatus.textContent = 'Neaktivní (běží automatická historie)';
+          el.logSessionStatus.className = 'font-semibold text-[var(--foreground)] mt-0.5';
+        }
+      }
+
+      el.logSessionStartText.textContent = formatDateTimeCs(recordSession.start);
+      el.logSessionEndText.textContent = recordSession.active ? 'Probíhá…' : formatDateTimeCs(recordSession.end);
+    }
+
+    function startRecording() {
+      const nowIso = new Date().toISOString();
+      recordSession = { active: true, start: nowIso, end: null };
+      lastLoggedCalcSig = '';
+      lastLoggedJobSig = '';
+      el.logFromInput.value = toDateTimeLocal(nowIso);
+      el.logToInput.value = '';
+      saveLogStorage();
+      updateRecordingUi();
+      renderLogTable();
+    }
+
+    function stopRecording() {
+      if (!recordSession.active) return;
+      flushPendingAutoLogs();
+      const nowIso = new Date().toISOString();
+      recordSession.active = false;
+      recordSession.end = nowIso;
+      el.logFromInput.value = toDateTimeLocal(recordSession.start);
+      el.logToInput.value = toDateTimeLocal(nowIso);
+      saveLogStorage();
+      updateRecordingUi();
+      setTab('log');
+    }
+
+    function renderLogTable() {
+      const filtered = getFilteredLogs();
+      el.logFilteredSummary.textContent = `Zobrazeno ${filtered.length} z ${queryLog.length} záznamů`;
+      el.btnExportLogCsv.textContent = `Export CSV (${filtered.length})`;
+      el.btnExportLogCsv.disabled = filtered.length === 0;
+      el.btnExportLogCsv.classList.toggle('opacity-40', filtered.length === 0);
+      el.btnExportLogCsv.classList.toggle('cursor-not-allowed', filtered.length === 0);
+
+      el.logTableBody.innerHTML = '';
+      if (filtered.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="8" class="py-6 text-center text-xs text-[var(--muted-foreground)]">V zadaném časovém rozmezí nejsou žádné záznamy. Proveďte výpočet v záložce 1 nebo 2, nebo upravte filtr data.</td>`;
+        el.logTableBody.appendChild(tr);
+        return;
+      }
+
+      for (const item of [...filtered].reverse()) {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[var(--background)] transition';
+
+        const typeBadge = item.type === 'job'
+          ? '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-semibold">Zakázka</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Role</span>';
+
+        const paramsText = item.type === 'job'
+          ? `${fmtNum(item.grammage, 0)} g/m² · Š ${fmtNum(item.width, 0)} mm · ${fmtNum(item.itemW, 0)}×${fmtNum(item.cutLen, 1)} mm · rez. ${fmtNum(item.reservePct, 1)} %`
+          : `${fmtNum(item.grammage, 0)} g/m² · ${fmtNum(item.thickness, 1)} µm · Ø ${fmtNum(item.D_mm, 0)} / ${fmtNum(item.dOut, 0)} mm · Š ${fmtNum(item.width, 0)} mm`;
+
+        const jobCol = item.type === 'job'
+          ? `<div class="font-semibold text-[var(--primary)]">${pluralRole(item.wholeRolls)} <span class="font-normal text-[var(--muted-foreground)]">(${fmtNum(item.exactRolls, 2)})</span></div><div class="text-[var(--muted-foreground)]">${fmtNum(item.qty, 0)} ks</div>`
+          : '<span class="text-[var(--muted-foreground)]">—</span>';
+
+        tr.innerHTML = `
+          <td class="py-2 pr-2 font-mono tabular-nums whitespace-nowrap text-[var(--muted-foreground)]">${escapeHtml(formatDateTimeCs(item.timestamp))}</td>
+          <td class="py-2 px-2 whitespace-nowrap">${typeBadge}</td>
+          <td class="py-2 px-2">
+            <div class="font-medium text-[var(--foreground)]">${escapeHtml(item.manufacturer)}</div>
+            <div class="text-[var(--muted-foreground)]">${escapeHtml(item.gradeName)}</div>
+          </td>
+          <td class="py-2 px-2 text-[var(--muted-foreground)] font-mono tabular-nums">${escapeHtml(paramsText)}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(item.L_km, 3)} km</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold">${fmtNum(item.M_kg, 1)} kg</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">${jobCol}</td>
+          <td class="py-2 pl-2 text-right">
+            <button data-remove-log="${escapeHtml(item.id)}" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1.5 py-0.5" title="Odebrat záznam">✕</button>
+          </td>
+        `;
+        el.logTableBody.appendChild(tr);
+      }
+
+      el.logTableBody.querySelectorAll('[data-remove-log]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.removeLog;
+          queryLog = queryLog.filter(entry => entry.id !== id);
+          saveLogStorage();
+          updateRecordingUi();
+          renderLogTable();
+        });
+      });
+    }
+
+    function exportLogCsv() {
+      const filtered = getFilteredLogs();
+      if (filtered.length === 0) return;
+
+      const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const header = [
+        'Datum_Cas',
+        'Typ',
+        'Vyrobce',
+        'Papir',
+        'Gramaz_gm2',
+        'Tloustka_um',
+        'Prumer_role_mm',
+        'Dutinka_mm',
+        'Sirka_role_mm',
+        'Delka_km',
+        'Hmotnost_kg',
+        'Format_mm',
+        'Naklad_ks',
+        'Rezerva_pct',
+        'Pocet_roli_cele',
+        'Pocet_roli_presne'
+      ];
+
+      const rows = filtered.map(i => [
+        csvEscape(formatDateTimeCs(i.timestamp)),
+        csvEscape(i.type === 'job' ? 'Zakázka' : 'Přepočet role'),
+        csvEscape(i.manufacturer),
+        csvEscape(i.gradeName),
+        i.grammage,
+        Number.isFinite(i.thickness) ? i.thickness.toFixed(1) : '',
+        i.type === 'calc' && Number.isFinite(i.D_mm) ? i.D_mm.toFixed(1) : '',
+        i.type === 'calc' && Number.isFinite(i.dOut) ? i.dOut.toFixed(1) : '',
+        i.width,
+        Number.isFinite(i.L_km) ? i.L_km.toFixed(3) : '',
+        Number.isFinite(i.M_kg) ? i.M_kg.toFixed(2) : '',
+        i.type === 'job' ? csvEscape(`${i.itemW}x${i.cutLen}`) : '',
+        i.type === 'job' ? i.qty : '',
+        i.type === 'job' ? i.reservePct : '',
+        i.type === 'job' ? i.wholeRolls : '',
+        i.type === 'job' && Number.isFinite(i.exactRolls) ? i.exactRolls.toFixed(2) : ''
+      ].join(';'));
+
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = `kalkulacka_roli_dotazy_${stamp}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     // === Event Listeners ===
     document.querySelectorAll('.app-tab').forEach(btn => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
@@ -953,6 +1400,67 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       compareList.push({ ...lastResult, id: Date.now() + Math.random() });
       saveStorage();
       renderCompareTable();
+      recordLogEntry('calc', false);
+    });
+
+    // Query Log & Recording Session Listeners
+    el.logFromInput.step = '1';
+    el.logToInput.step = '1';
+
+    el.btnHeaderRecord.addEventListener('click', () => {
+      if (recordSession.active) stopRecording();
+      else startRecording();
+    });
+    el.btnStartRecord.addEventListener('click', startRecording);
+    el.btnStopRecord.addEventListener('click', stopRecording);
+
+    [el.logFromInput, el.logToInput, el.logTypeFilter].forEach(ctrl => {
+      ctrl.addEventListener('input', renderLogTable);
+      ctrl.addEventListener('change', renderLogTable);
+    });
+
+    el.btnFilterSession.addEventListener('click', () => {
+      if (!recordSession.start) return;
+      el.logFromInput.value = toDateTimeLocal(recordSession.start);
+      el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
+      renderLogTable();
+    });
+
+    el.btnFilterToday.addEventListener('click', () => {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      el.logFromInput.value = toDateTimeLocal(startOfDay.toISOString());
+      el.logToInput.value = '';
+      renderLogTable();
+    });
+
+    el.btnFilterAll.addEventListener('click', () => {
+      el.logFromInput.value = '';
+      el.logToInput.value = '';
+      el.logTypeFilter.value = 'all';
+      renderLogTable();
+    });
+
+    el.btnSaveCurrentCalc.addEventListener('click', () => {
+      if (lastCalcSource === 'job' && lastJobResult) {
+        recordLogEntry('job', true);
+      } else if (lastResult) {
+        recordLogEntry('calc', true);
+      }
+      renderLogTable();
+    });
+
+    el.btnExportLogCsv.addEventListener('click', exportLogCsv);
+
+    el.btnClearLog.addEventListener('click', () => {
+      if (queryLog.length === 0) return;
+      if (!window.confirm(`Opravdu chcete vymazat celou historii dotazů (${queryLog.length} záznamů)?`)) return;
+      queryLog = [];
+      lastLoggedCalcSig = '';
+      lastLoggedJobSig = '';
+      saveLogStorage();
+      updateRecordingUi();
+      renderLogTable();
     });
 
     document.getElementById('btnClearCompare').addEventListener('click', () => {
@@ -1049,6 +1557,13 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     setTab('calc');
     renderCompareTable();
     renderFactoryCatalog();
+    if (recordSession.start) {
+      el.logFromInput.value = toDateTimeLocal(recordSession.start);
+      el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
+    }
+    updateRecordingUi();
+    renderLogTable();
+    isInitialized = true;
 
     // === Light / Dark Theme Toggle ===
     const THEME_KEY = 'paper_roll_calc_theme_v1';
