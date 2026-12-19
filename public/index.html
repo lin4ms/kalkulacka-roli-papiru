@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulačka rolí papíru — Tiskopisy, NCR &amp; Ofset</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --secondary: #f1f5f9;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --error: #dc2626;
+      --warning: #d97706;
+    }
+    html.dark {
+      --background: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --secondary: #334155;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --error: #f87171;
+      --warning: #fbbf24;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.6;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    select, input {
+      color-scheme: light;
+    }
+    html.dark select, html.dark input {
+      color-scheme: dark;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+          Kalkulačka rolí papíru
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+          Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační a ofset)
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button id="btnToggleTheme" type="button" title="Přepnout světlý / tmavý režim" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">◐ Motiv</button>
+        <button id="btnOpenCustomModal" type="button"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+          + Vlastní papír
+        </button>
+        <button id="btnReset" type="button"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Obnovit výchozí
+        </button>
+      </div>
+    </header>
+
+    <!-- Top-Level App Navigation Tabs -->
+    <nav aria-label="Hlavní záložky" class="flex overflow-x-auto gap-1.5 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+      <button data-tab="calc" type="button"
+        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        1. Přepočet role (kg &amp; km)
+      </button>
+      <button data-tab="job" type="button"
+        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        2. Počet rolí pro zakázku
+      </button>
+      <button data-tab="catalog" type="button"
+        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        3. Katalog rolí (do 500 mm)
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: ROLL CALCULATOR                                                -->
+    <!-- ===================================================================== -->
+    <div id="tab-calc" class="space-y-4">
+
+      <!-- Calculation Sub-Mode Bar -->
+      <div class="flex overflow-x-auto gap-1.5 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <button data-mode="dim" type="button"
+          class="mode-tab flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-lg transition cursor-pointer">
+          Průměr / Poloměr &rarr; kg &amp; km
+        </button>
+        <button data-mode="length" type="button"
+          class="mode-tab flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-lg transition cursor-pointer">
+          Délka (km) &rarr; Ø &amp; kg
+        </button>
+        <button data-mode="weight" type="button"
+          class="mode-tab flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-lg transition cursor-pointer">
+          Hmotnost (kg) &rarr; Ø &amp; km
+        </button>
+      </div>
+
+      <!-- Main 2-Column Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column: Inputs -->
+        <div class="lg:col-span-6 space-y-4">
+
+          <!-- Card 1: Manufacturer & Paper Grade -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-[var(--foreground)]">Výrobce a parametry papíru</h2>
+              <span id="paperDensityBadge" class="text-xs font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)]">
+                0,77 g/cm³
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Výrobce / Značka</span>
+                <select id="manufacturerSelect"
+                  class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+                </select>
+              </label>
+
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Druh papíru</span>
+                <select id="gradeSelect"
+                  class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+                </select>
+              </label>
+            </div>
+
+            <!-- Quick Grammage Chips -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-[var(--muted-foreground)]">Typické gramáže (g/m²)</span>
+                <span id="gradeCategoryLabel" class="text-xs text-[var(--muted-foreground)]"></span>
+              </div>
+              <div id="grammageChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Grammage / Thickness / Bulk Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Gramáž (g/m²)</span>
+                <input id="grammageInput" type="number" step="0.5" min="10" max="1500" value="80"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Tloušťka (µm)</span>
+                <input id="thicknessInput" type="number" step="0.5" min="10" max="3000" value="104"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Volumen (cm³/g)</span>
+                <input id="bulkInput" type="number" step="0.01" min="0.4" max="4.0" value="1.30"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+            </div>
+          </section>
+
+          <!-- Card 2: Roll & Core Geometry -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Rozměry role a dutinky</h2>
+
+            <!-- Primary Dynamic Input based on Mode -->
+            <div id="modeDimPanel" class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Zadání rozměru role</span>
+                <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+                  <button id="btnUseDiameter" type="button" class="dim-type-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer">
+                    Průměr (Ø)
+                  </button>
+                  <button id="btnUseRadius" type="button" class="dim-type-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer">
+                    Poloměr (r)
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="sm:col-span-2 block space-y-1">
+                  <span id="outerDimLabel" class="text-xs font-medium text-[var(--muted-foreground)]">Vnější průměr role (D)</span>
+                  <input id="outerDimInput" type="number" step="1" min="1" max="10000" value="1000"
+                    class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Jednotka</span>
+                  <select id="dimUnitSelect"
+                    class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+                    <option value="mm">mm</option>
+                    <option value="cm">cm</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-dia="800" class="dia-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Ø 800 mm</button>
+                <button type="button" data-dia="960" class="dia-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Ø 960 mm</button>
+                <button type="button" data-dia="1000" class="dia-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Ø 1000 mm</button>
+                <button type="button" data-dia="1050" class="dia-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Ø 1050 mm</button>
+                <button type="button" data-dia="1200" class="dia-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Ø 1200 mm</button>
+              </div>
+            </div>
+
+            <div id="modeLengthPanel" class="hidden space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="sm:col-span-2 block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Požadovaná délka návinu</span>
+                  <input id="targetLengthInput" type="number" step="0.1" min="0.01" max="1000000" value="11.5"
+                    class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Jednotka</span>
+                  <select id="lengthUnitSelect"
+                    class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+                    <option value="km">km</option>
+                    <option value="m">m</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-len-km="3.5" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">3 500 m</button>
+                <button type="button" data-len-km="5.25" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">5 250 m</button>
+                <button type="button" data-len-km="7" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">7 000 m</button>
+                <button type="button" data-len-km="10.5" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">10 500 m</button>
+                <button type="button" data-len-km="11.5" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--primary)] bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[var(--foreground)] font-semibold cursor-pointer transition">11 500 m</button>
+                <button type="button" data-len-km="14" class="len-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">14 000 m</button>
+              </div>
+            </div>
+
+            <div id="modeWeightPanel" class="hidden space-y-2">
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Požadovaná čistá hmotnost papíru (kg)</span>
+                <input id="targetWeightInput" type="number" step="1" min="0.1" max="50000" value="250"
+                  class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+            </div>
+
+            <!-- Roll Width (Tiskopisy do 500 mm) -->
+            <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="sm:col-span-2 block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Šířka role (Š) — tiskopisy do 500 mm</span>
+                  <input id="widthInput" type="number" step="5" min="0.01" max="10000" value="240"
+                    class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Jednotka</span>
+                  <select id="widthUnitSelect"
+                    class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+                    <option value="mm">mm</option>
+                    <option value="cm">cm</option>
+                    <option value="m">m</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-width="210" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">210 mm</button>
+                <button type="button" data-width="240" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">240 mm</button>
+                <button type="button" data-width="315" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">315 mm</button>
+                <button type="button" data-width="340" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">340 mm</button>
+                <button type="button" data-width="375" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">375 mm</button>
+                <button type="button" data-width="420" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">420 mm</button>
+                <button type="button" data-width="450" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">450 mm</button>
+                <button type="button" data-width="480" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">480 mm</button>
+                <button type="button" data-width="500" class="width-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">500 mm</button>
+              </div>
+            </div>
+
+            <!-- Core Diameter & Wall -->
+            <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Dutinka</span>
+                <span id="effectiveCoreBadge" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">
+                  Vnější Ø dutinky: 92 mm
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Průměr dutinky (mm)</span>
+                  <input id="coreDiaInput" type="number" step="1" min="0" max="1000" value="76"
+                    class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Síla stěny dutinky (mm)</span>
+                  <input id="coreWallInput" type="number" step="0.5" min="0" max="50" value="8"
+                    class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                </label>
+              </div>
+
+              <!-- Core Presets -->
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-core="76" data-wall="8" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
+                  76 mm (3") + 8 stěna
+                </button>
+                <button type="button" data-core="70" data-wall="7" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
+                  70 mm + 7 stěna
+                </button>
+                <button type="button" data-core="76" data-wall="0" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
+                  76 mm vnější
+                </button>
+                <button type="button" data-core="152" data-wall="10" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
+                  152 mm (6") + 10 stěna
+                </button>
+              </div>
+            </div>
+
+            <!-- Advanced Collapsible -->
+            <details class="pt-2 border-t border-[var(--border)]">
+              <summary class="text-xs font-medium text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)]">
+                Pokročilé nastavení (hmotnost dutinky, utažení návinu)
+              </summary>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                <label class="block space-y-1">
+                  <span class="text-xs text-[var(--muted-foreground)]">Hmotnost dutinky (kg)</span>
+                  <input id="coreWeightInput" type="number" step="0.1" min="0" max="200" value="0"
+                    class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs text-[var(--muted-foreground)]">Korekce utažení návinu (%)</span>
+                  <input id="tightnessInput" type="number" step="0.5" min="80" max="120" value="100"
+                    class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+                </label>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <!-- Right Column: Results & Visual -->
+        <div class="lg:col-span-6 space-y-4">
+
+          <!-- Validation Warning -->
+          <div id="errorBanner" class="hidden rounded-xl border border-[var(--error)] bg-[var(--card)] p-3 text-xs sm:text-sm text-[var(--error)] font-medium">
+          </div>
+
+          <!-- Primary Results Cards -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Hmotnost papíru</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] font-medium">Netto</span>
+              </div>
+              <div class="mt-2">
+                <div id="resWeightKg" class="text-3xl font-bold font-mono tabular-nums text-[var(--foreground)]">0,0 kg</div>
+                <div id="resWeightSub" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono tabular-nums">
+                  Brutto: 0,0 kg
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Délka návinu</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] font-medium">Návin</span>
+              </div>
+              <div class="mt-2">
+                <div id="resLengthKm" class="text-3xl font-bold font-mono tabular-nums text-[var(--primary)]">0,000 km</div>
+                <div id="resLengthM" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono tabular-nums">
+                  0 m
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Secondary Metrics Grid -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center sm:text-left">
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Průměr (Ø)</div>
+                <div id="resDia" class="text-sm font-semibold font-mono tabular-nums mt-0.5">1 000 mm</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Poloměr (r)</div>
+                <div id="resRadius" class="text-sm font-semibold font-mono tabular-nums mt-0.5">500 mm</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Šířka role (Š)</div>
+                <div id="resWidth" class="text-sm font-semibold font-mono tabular-nums mt-0.5">240 mm</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Plocha papíru</div>
+                <div id="resArea" class="text-sm font-semibold font-mono tabular-nums mt-0.5">0 m²</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Počet vrstev</div>
+                <div id="resWraps" class="text-sm font-semibold font-mono tabular-nums mt-0.5">0</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Vrstva návinu (h)</div>
+                <div id="resLayerHeight" class="text-sm font-semibold font-mono tabular-nums mt-0.5">0 mm</div>
+              </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-[var(--border)]">
+              <button id="btnGoToJob" type="button"
+                class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+                Spočítat počet rolí pro zakázku &rarr;
+              </button>
+              <button id="btnAddCompare" type="button"
+                class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+                + Přidat do srovnání
+              </button>
+            </div>
+          </section>
+
+          <!-- Interactive SVG Cross-Section -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Řez rolí (měřítko)</h3>
+              <span id="svgSummaryLabel" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+            </div>
+            <div class="w-full flex justify-center overflow-x-auto">
+              <svg id="rollSvg" viewBox="0 0 420 220" class="w-full max-w-[420px] h-auto" role="img" aria-label="Vizualizace řezu role papíru">
+              </svg>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- Comparison & Calculation History Table -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Srovnání rolí / Součet</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Přidejte různé gramáže, výrobce nebo průměry rolí pro porovnání a součet</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnExportCsv" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Export CSV
+            </button>
+            <button id="btnClearCompare" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--error)] transition cursor-pointer">
+              Vymazat seznam
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-medium">Výrobce &amp; papír</th>
+                <th class="py-2 px-2 font-medium text-right">Gramáž</th>
+                <th class="py-2 px-2 font-medium text-right">Tloušťka</th>
+                <th class="py-2 px-2 font-medium text-right">Ø role / dut.</th>
+                <th class="py-2 px-2 font-medium text-right">Šířka</th>
+                <th class="py-2 px-2 font-medium text-right">Návin (km)</th>
+                <th class="py-2 px-2 font-medium text-right">Hmotnost (kg)</th>
+                <th class="py-2 pl-2 font-medium text-right">Akce</th>
+              </tr>
+            </thead>
+            <tbody id="compareBody" class="divide-y divide-[var(--border)]">
+            </tbody>
+            <tfoot id="compareFoot" class="hidden border-t-2 border-[var(--border)] font-semibold">
+              <tr>
+                <td colspan="5" class="py-2.5 pr-3 text-[var(--foreground)]">Celkem (<span id="compareCount">0</span> rolí)</td>
+                <td id="compareTotalKm" class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--primary)]">0,000 km</td>
+                <td id="compareTotalKg" class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--foreground)]">0,0 kg</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Formulas Reference -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <summary class="text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer select-none hover:text-[var(--foreground)]">
+          Použité výpočtové vzorce
+        </summary>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[var(--muted-foreground)]">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">Délka návinu (m)</div>
+            <div class="font-mono text-[var(--foreground)]">L = π × (D² − d²) / (4 × t)</div>
+            <div>kde D je vnější průměr (mm), d vnější průměr dutinky (mm) a t tloušťka papíru (µm).</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">Čistá hmotnost (kg)</div>
+            <div class="font-mono text-[var(--foreground)]">m = (L × Š × g) / 1 000 000</div>
+            <div>kde L je délka (m), Š šířka role (mm) a g gramáž (g/m²).</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">Tloušťka a volumen</div>
+            <div class="font-mono text-[var(--foreground)]">t [µm] = g [g/m²] × B [cm³/g]</div>
+            <div>Objemová hmotnost (hustota) ρ = 1 / B = g / t [g/cm³].</div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: JOB & ROLL COUNT CALCULATOR                                    -->
+    <!-- ===================================================================== -->
+    <div id="tab-job" class="hidden space-y-4">
+      <!-- Independent Paper & Roll Selector for Job -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Výběr papíru a parametrů 1 celé role pro zakázku</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Nezávislé na záložce 1 — zvolte přímo výrobce, gramáž, šířku a návin role</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="jobRollRefBadge" class="text-xs font-mono tabular-nums px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] font-medium">
+              1 role = 11,500 km / 0,0 kg
+            </span>
+            <button id="btnCopyFromTab1" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+              Převzít ze záložky 1
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Výrobce / Značka</span>
+            <select id="jobMfgSelect"
+              class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Druh papíru</span>
+            <select id="jobGradeSelect"
+              class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Gramáž (g/m²)</span>
+            <input id="jobGrammageInput" type="number" step="0.5" min="10" max="1500" value="80"
+              class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Tloušťka (µm)</span>
+            <input id="jobThicknessInput" type="number" step="0.5" min="10" max="3000" value="104"
+              class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="space-y-1.5">
+            <label class="block space-y-1">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Šířka role (mm)</span>
+              <input id="jobRollWidthInput" type="number" step="5" min="10" max="10000" value="240"
+                class="w-full px-2.5 py-2 text-sm font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            </label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-job-rw="210" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">210</button>
+              <button type="button" data-job-rw="240" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">240</button>
+              <button type="button" data-job-rw="315" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">315</button>
+              <button type="button" data-job-rw="340" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">340</button>
+              <button type="button" data-job-rw="375" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">375</button>
+              <button type="button" data-job-rw="420" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">420</button>
+              <button type="button" data-job-rw="450" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">450</button>
+              <button type="button" data-job-rw="480" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">480</button>
+              <button type="button" data-job-rw="500" class="job-rw-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">500</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block space-y-1">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Návin 1 celé role (km)</span>
+              <input id="jobRollLenKmInput" type="number" step="0.1" min="0.1" max="100" value="11.5"
+                class="w-full px-2.5 py-2 text-sm font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            </label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-job-rlen="3.5" class="job-rlen-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">3,5 km</button>
+              <button type="button" data-job-rlen="7" class="job-rlen-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">7 km</button>
+              <button type="button" data-job-rlen="10.5" class="job-rlen-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">10,5 km</button>
+              <button type="button" data-job-rlen="11.5" class="job-rlen-chip px-2 py-0.5 text-xs rounded border border-[var(--primary)] bg-[var(--secondary)] font-semibold cursor-pointer">11,5 km</button>
+              <button type="button" data-job-rlen="14" class="job-rlen-chip px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">14 km</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Job Inputs -->
+          <div class="lg:col-span-7 space-y-4">
+            <!-- Format Presets -->
+            <div class="space-y-1.5">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Rychlé formáty tiskopisů (šířka × délka v běhu pásu)</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-fmt-w="240" data-fmt-l="304.8" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">12" tabelační (240×304,8)</button>
+                <button type="button" data-fmt-w="240" data-fmt-l="279.4" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">11" tabelační (240×279,4)</button>
+                <button type="button" data-fmt-w="240" data-fmt-l="152.4" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">6" tabelační (240×152,4)</button>
+                <button type="button" data-fmt-w="210" data-fmt-l="297" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 na výšku (210×297)</button>
+                <button type="button" data-fmt-w="297" data-fmt-l="210" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 na šířku (297×210)</button>
+                <button type="button" data-fmt-w="148" data-fmt-l="210" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A5 (148×210)</button>
+              </div>
+            </div>
+
+            <!-- Dimensions & Run Quantity -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Délka / krok řezu (mm)</span>
+                <input id="jobLengthInput" type="number" step="0.2" min="1" max="10000" value="304.8"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Šířka tiskopisu (mm)</span>
+                <input id="jobWidthInput" type="number" step="0.5" min="1" max="10000" value="240"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Celkový náklad (ks)</span>
+                <input id="jobQtyInput" type="number" step="1000" min="1" max="100000000" value="50000"
+                  class="w-full px-2.5 py-2 text-sm font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+            </div>
+
+            <!-- Lanes & Gap -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">Užitků vedle sebe (na šířku role)</span>
+                  <label class="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+                    <input id="jobAutoLanes" type="checkbox" checked class="accent-[var(--primary)]" />
+                    Auto
+                  </label>
+                </div>
+                <input id="jobLanesInput" type="number" step="1" min="1" max="100" value="1"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </div>
+              <label class="block space-y-1">
+                <span class="text-xs font-medium text-[var(--muted-foreground)]">Mezera / ořez v délce (mm)</span>
+                <input id="jobGapInput" type="number" step="0.5" min="0" max="500" value="0"
+                  class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              </label>
+            </div>
+
+            <!-- Technological Reserve -->
+            <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Technologická rezerva a ztráty</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="block space-y-1">
+                  <span class="text-xs text-[var(--muted-foreground)]">Procentuální rezerva (%)</span>
+                  <input id="jobReservePctInput" type="number" step="0.5" min="0" max="100" value="5"
+                    class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs text-[var(--muted-foreground)]">Nájezd / příprava (m)</span>
+                  <input id="jobSetupMetersInput" type="number" step="50" min="0" max="50000" value="200"
+                    class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-xs text-[var(--muted-foreground)]">Zbytek na dutince (m/roli)</span>
+                  <input id="jobCoreWasteInput" type="number" step="10" min="0" max="5000" value="50"
+                    class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+                </label>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                U vícelistových NCR sad (např. 1+2 = CB + CFB + CF) platí výpočet pro každou jednotlivou vrstvu (každý druh papíru má vlastní roli).
+              </p>
+            </div>
+          </div>
+
+          <!-- Job Results -->
+          <div class="lg:col-span-5 space-y-3">
+            <div id="jobWarnBanner" class="hidden rounded-lg border border-[var(--warning)] bg-[var(--background)] p-2.5 text-xs text-[var(--warning)] font-medium">
+            </div>
+
+            <!-- Hero Roll Count -->
+            <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Připravit celých rolí</span>
+                <span id="jobExactRolls" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">Přesně: 0,00 rolí</span>
+              </div>
+              <div class="flex items-baseline gap-2.5">
+                <span id="jobWholeRolls" class="text-3xl font-bold font-mono tabular-nums text-[var(--primary)]">0 rolí</span>
+                <span id="jobWholeRollsKg" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">(celkem 0 kg)</span>
+              </div>
+              <!-- Last roll utilization bar -->
+              <div class="space-y-1 pt-1">
+                <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+                  <span>Využití poslední role</span>
+                  <span id="jobLastRollPct" class="font-mono tabular-nums font-medium text-[var(--foreground)]">0 %</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+                  <div id="jobLastRollBar" class="h-full rounded-full bg-[var(--primary)] transition-all" style="width: 0%"></div>
+                </div>
+                <div id="jobLeftoverInfo" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">
+                  Zůstatek na poslední roli: 0,00 km (0 kg)
+                </div>
+              </div>
+            </div>
+
+            <!-- Job Breakdown Metrics -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Celková délka (s rezervou)</div>
+                <div id="jobTotalKm" class="text-sm font-semibold font-mono tabular-nums mt-0.5 text-[var(--foreground)]">0,000 km</div>
+                <div id="jobNetKm" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">Čistá: 0,000 km</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Spotřeba papíru (netto)</div>
+                <div id="jobTotalKg" class="text-sm font-semibold font-mono tabular-nums mt-0.5 text-[var(--foreground)]">0,0 kg</div>
+                <div id="jobReserveInfo" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">Rezerva: +0,00 km</div>
+              </div>
+              <div class="col-span-2 p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs text-[var(--muted-foreground)]">Využití šířky role</span>
+                <span id="jobWidthUsage" class="text-xs font-mono tabular-nums font-medium text-[var(--foreground)]">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: FACTORY CATALOG REFERENCE (DO 500 MM)                          -->
+    <!-- ===================================================================== -->
+    <div id="tab-catalog" class="hidden space-y-4">
+
+      <!-- Standard Widths up to 500 mm -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Nejběžnější výrobní šířky rolí pro tiskopisy (do 500 mm)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Přehled standardních skladových šířek NCR, tabelačních a preprint/ofsetových kotoučů v EU a ČR (kliknutím nastavíte šířku v kalkulačce)
+          </p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+          <button type="button" data-apply-width="210" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">210 – 220 mm</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">A4 na výšku (1 užitek)</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">210 mm čistý formát A4; 220 mm s ořezem (Amber Preprint standard: 4 role/paleta)</div>
+          </button>
+          <button type="button" data-apply-width="240" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">240 mm (nejčastější)</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">Tabelační / nekonečný tiskopis A4</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">210 mm + 2× 15 mm vodicí traktorová perforace (Giroform, Reacto, Amber Preprint)</div>
+          </button>
+          <button type="button" data-apply-width="330" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">315 / 330 / 340 mm</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">A4 na šířku / 12" tiskopisy</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">297 mm + ořez či vodicí okraje; běžná skladová šířka NCR i Preprint (3 role/paleta)</div>
+          </button>
+          <button type="button" data-apply-width="375" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">375 – 380 mm</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">Široký tabelační papír (15" / 14 7/8")</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">Klasický široký traktorový tiskopis do jehličkových tiskáren a účetních sestav</div>
+          </button>
+          <button type="button" data-apply-width="420" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">420 / 440 / 450 mm</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">2× A4 vedle sebe / A3 na šířku</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">Vysoká produktivita (2 užitky A4); Amber Preprint standard 420, 440, 450 mm (2 role/pal.)</div>
+          </button>
+          <button type="button" data-apply-width="480" class="apply-width-card text-left p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            <div class="font-mono font-semibold text-sm text-[var(--primary)]">480 – 500 mm</div>
+            <div class="text-[var(--foreground)] font-medium mt-0.5">2× tabelační 240 mm / max. šíře rotačky</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">Dvě dráhy 240 mm vedle sebe nebo 500 mm pro úzkopásové tiskopisové rotačky (2 role/pal.)</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Factory Full-Roll Winding Standards Table -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Tovární náviny celých rolí z výroby (katalogové parametry)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Kliknutím na „Načíst“ přenesete kompletní parametry role přímo do kalkulačky
+            </p>
+          </div>
+          <select id="catalogFilterSelect"
+            class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+            <option value="all">Všechny kategorie</option>
+            <option value="ncr">NCR / Samopropisovací (Giroform, Reacto)</option>
+            <option value="preprint">Tabelační &amp; Preprint (Amber Preprint)</option>
+            <option value="offset">Ofset kotoučový (Amber Graphic, Burgo, Mondi)</option>
+          </select>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-medium">Výrobce / Materiál</th>
+                <th class="py-2 px-2 font-medium text-right">Gramáž</th>
+                <th class="py-2 px-2 font-medium text-right">Tloušťka</th>
+                <th class="py-2 px-2 font-medium text-right">Dutinka (vnitř.)</th>
+                <th class="py-2 px-2 font-medium text-right">Tovární návin</th>
+                <th class="py-2 px-2 font-medium text-right">Průměr role</th>
+                <th class="py-2 px-2 font-medium">Typické šířky</th>
+                <th class="py-2 pl-2 font-medium text-right">Akce</th>
+              </tr>
+            </thead>
+            <tbody id="factoryCatalogBody" class="divide-y divide-[var(--border)]">
+            </tbody>
+          </table>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Poznámka: NCR role (Giroform, Reacto) se z výroby dodávají na <strong>přesnou délku</strong> (násobky 3 500 m: 3 500 / 5 250 / 7 000 / 10 500 / 14 000 m), výsledný průměr se mírně liší podle gramáže. Ofsetové a tabelační role (Amber Preprint, Amber Graphic, Burgo) se dodávají na <strong>pevný vnější průměr</strong> (1 000 mm, 1 050 mm nebo 1 200 mm) na dutince 76 mm (u NCR též 70 mm).
+        </p>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- Modal for Custom Paper -->
+  <div id="customModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[var(--foreground)]">Přidat vlastní papír / výrobce</h3>
+        <button id="btnCloseCustomModal" type="button" class="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer px-1">✕</button>
+      </div>
+      <form id="customPaperForm" class="space-y-3">
+        <label class="block space-y-1">
+          <span class="text-xs font-medium text-[var(--muted-foreground)]">Výrobce</span>
+          <input id="customMfg" type="text" required placeholder="např. Mondi Štětí, vlastní dodavatel"
+            class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-xs font-medium text-[var(--muted-foreground)]">Název / druh papíru</span>
+          <input id="customName" type="text" required placeholder="např. Tabelační bílý 70g"
+            class="w-full px-2.5 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Gramáž (g/m²)</span>
+            <input id="customGrammage" type="number" step="0.5" min="10" max="1500" required value="80"
+              class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Tloušťka (µm)</span>
+            <input id="customThickness" type="number" step="0.5" min="10" max="3000" required value="104"
+              class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+          </label>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)]">
+          Vypočtený volumen: <span id="customBulkPreview" class="font-mono font-semibold text-[var(--foreground)]">1,30 cm³/g</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelCustom" type="button"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">
+            Zrušit
+          </button>
+          <button type="submit"
+            class="px-4 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+            Uložit a vybrat
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

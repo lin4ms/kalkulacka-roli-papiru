@@ -1,0 +1,1066 @@
+import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js';
+
+    const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
+    const STORAGE_COMPARE_KEY = 'paper_roll_calc_compare_v1';
+
+    let customPapers = [];
+    let compareList = [];
+    let activeTab = 'calc'; // 'calc' | 'job' | 'catalog'
+    let currentMode = 'dim'; // 'dim' | 'length' | 'weight'
+    let dimType = 'diameter'; // 'diameter' | 'radius'
+    let prevWidthUnit = 'mm';
+    let lastResult = null;
+
+    // === Helpers ===
+    const fmtNum = (val, decimals = 1) => {
+      if (!Number.isFinite(val)) return '—';
+      return val.toLocaleString('cs-CZ', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[s]);
+    }
+
+    function pluralRole(n) {
+      if (n === 1) return '1 role';
+      if (n >= 2 && n <= 4) return `${n} role`;
+      return `${n} rolí`;
+    }
+
+    function loadStorage() {
+      try {
+        const c = JSON.parse(localStorage.getItem(STORAGE_CUSTOM_KEY) || '[]');
+        if (Array.isArray(c)) customPapers = c;
+      } catch {}
+      try {
+        const l = JSON.parse(localStorage.getItem(STORAGE_COMPARE_KEY) || '[]');
+        if (Array.isArray(l)) compareList = l;
+      } catch {}
+    }
+
+    function saveStorage() {
+      try {
+        localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(customPapers));
+        localStorage.setItem(STORAGE_COMPARE_KEY, JSON.stringify(compareList));
+      } catch {}
+    }
+
+    function getFullCatalog() {
+      const map = new Map();
+      for (const group of BUILTIN_CATALOG) {
+        map.set(group.manufacturer, [...group.grades]);
+      }
+      for (const cp of customPapers) {
+        const key = cp.manufacturer || 'Vlastní výrobce';
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(cp);
+      }
+      return Array.from(map.entries()).map(([manufacturer, grades]) => ({ manufacturer, grades }));
+    }
+
+    // === DOM Elements ===
+    const el = {
+      tabCalc: document.getElementById('tab-calc'),
+      tabJob: document.getElementById('tab-job'),
+      tabCatalog: document.getElementById('tab-catalog'),
+
+      manufacturerSelect: document.getElementById('manufacturerSelect'),
+      gradeSelect: document.getElementById('gradeSelect'),
+      gradeCategoryLabel: document.getElementById('gradeCategoryLabel'),
+      grammageChips: document.getElementById('grammageChips'),
+      grammageInput: document.getElementById('grammageInput'),
+      thicknessInput: document.getElementById('thicknessInput'),
+      bulkInput: document.getElementById('bulkInput'),
+      paperDensityBadge: document.getElementById('paperDensityBadge'),
+
+      modeDimPanel: document.getElementById('modeDimPanel'),
+      modeLengthPanel: document.getElementById('modeLengthPanel'),
+      modeWeightPanel: document.getElementById('modeWeightPanel'),
+
+      btnUseDiameter: document.getElementById('btnUseDiameter'),
+      btnUseRadius: document.getElementById('btnUseRadius'),
+      outerDimLabel: document.getElementById('outerDimLabel'),
+      outerDimInput: document.getElementById('outerDimInput'),
+      dimUnitSelect: document.getElementById('dimUnitSelect'),
+
+      targetLengthInput: document.getElementById('targetLengthInput'),
+      lengthUnitSelect: document.getElementById('lengthUnitSelect'),
+      targetWeightInput: document.getElementById('targetWeightInput'),
+
+      coreDiaInput: document.getElementById('coreDiaInput'),
+      coreWallInput: document.getElementById('coreWallInput'),
+      effectiveCoreBadge: document.getElementById('effectiveCoreBadge'),
+      widthInput: document.getElementById('widthInput'),
+      widthUnitSelect: document.getElementById('widthUnitSelect'),
+      coreWeightInput: document.getElementById('coreWeightInput'),
+      tightnessInput: document.getElementById('tightnessInput'),
+
+      errorBanner: document.getElementById('errorBanner'),
+      resWeightKg: document.getElementById('resWeightKg'),
+      resWeightSub: document.getElementById('resWeightSub'),
+      resLengthKm: document.getElementById('resLengthKm'),
+      resLengthM: document.getElementById('resLengthM'),
+      resDia: document.getElementById('resDia'),
+      resRadius: document.getElementById('resRadius'),
+      resWidth: document.getElementById('resWidth'),
+      resArea: document.getElementById('resArea'),
+      resWraps: document.getElementById('resWraps'),
+      resLayerHeight: document.getElementById('resLayerHeight'),
+      svgSummaryLabel: document.getElementById('svgSummaryLabel'),
+      rollSvg: document.getElementById('rollSvg'),
+
+      compareBody: document.getElementById('compareBody'),
+      compareFoot: document.getElementById('compareFoot'),
+      compareCount: document.getElementById('compareCount'),
+      compareTotalKm: document.getElementById('compareTotalKm'),
+      compareTotalKg: document.getElementById('compareTotalKg'),
+
+      jobMfgSelect: document.getElementById('jobMfgSelect'),
+      jobGradeSelect: document.getElementById('jobGradeSelect'),
+      jobGrammageInput: document.getElementById('jobGrammageInput'),
+      jobThicknessInput: document.getElementById('jobThicknessInput'),
+      jobRollWidthInput: document.getElementById('jobRollWidthInput'),
+      jobRollLenKmInput: document.getElementById('jobRollLenKmInput'),
+      jobRollRefBadge: document.getElementById('jobRollRefBadge'),
+      jobLengthInput: document.getElementById('jobLengthInput'),
+      jobWidthInput: document.getElementById('jobWidthInput'),
+      jobQtyInput: document.getElementById('jobQtyInput'),
+      jobAutoLanes: document.getElementById('jobAutoLanes'),
+      jobLanesInput: document.getElementById('jobLanesInput'),
+      jobGapInput: document.getElementById('jobGapInput'),
+      jobReservePctInput: document.getElementById('jobReservePctInput'),
+      jobSetupMetersInput: document.getElementById('jobSetupMetersInput'),
+      jobCoreWasteInput: document.getElementById('jobCoreWasteInput'),
+      jobWarnBanner: document.getElementById('jobWarnBanner'),
+      jobExactRolls: document.getElementById('jobExactRolls'),
+      jobWholeRolls: document.getElementById('jobWholeRolls'),
+      jobWholeRollsKg: document.getElementById('jobWholeRollsKg'),
+      jobLastRollPct: document.getElementById('jobLastRollPct'),
+      jobLastRollBar: document.getElementById('jobLastRollBar'),
+      jobLeftoverInfo: document.getElementById('jobLeftoverInfo'),
+      jobTotalKm: document.getElementById('jobTotalKm'),
+      jobNetKm: document.getElementById('jobNetKm'),
+      jobTotalKg: document.getElementById('jobTotalKg'),
+      jobReserveInfo: document.getElementById('jobReserveInfo'),
+      jobWidthUsage: document.getElementById('jobWidthUsage'),
+
+      catalogFilterSelect: document.getElementById('catalogFilterSelect'),
+      factoryCatalogBody: document.getElementById('factoryCatalogBody'),
+
+      customModal: document.getElementById('customModal'),
+      customPaperForm: document.getElementById('customPaperForm'),
+      customMfg: document.getElementById('customMfg'),
+      customName: document.getElementById('customName'),
+      customGrammage: document.getElementById('customGrammage'),
+      customThickness: document.getElementById('customThickness'),
+      customBulkPreview: document.getElementById('customBulkPreview')
+    };
+
+    // === Top-Level Tab Switching ===
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.app-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm'
+            : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+      el.tabCalc.classList.toggle('hidden', tab !== 'calc');
+      el.tabJob.classList.toggle('hidden', tab !== 'job');
+      el.tabCatalog.classList.toggle('hidden', tab !== 'catalog');
+      if (tab === 'job') calculateJob();
+    }
+
+    // === Catalog Rendering ===
+    function populateManufacturers(selectedMfg) {
+      const catalog = getFullCatalog();
+      el.manufacturerSelect.innerHTML = '';
+      for (const group of catalog) {
+        const opt = document.createElement('option');
+        opt.value = group.manufacturer;
+        opt.textContent = group.manufacturer;
+        el.manufacturerSelect.appendChild(opt);
+      }
+      if (selectedMfg && catalog.some(g => g.manufacturer === selectedMfg)) {
+        el.manufacturerSelect.value = selectedMfg;
+      }
+      populateGrades();
+    }
+
+    function populateGrades(selectedGradeId, skipApply = false) {
+      const catalog = getFullCatalog();
+      const group = catalog.find(g => g.manufacturer === el.manufacturerSelect.value) || catalog[0];
+      el.gradeSelect.innerHTML = '';
+      for (const grade of group.grades) {
+        const opt = document.createElement('option');
+        opt.value = grade.id;
+        opt.textContent = `${grade.name} (vol. ${fmtNum(grade.bulk, 2)})`;
+        el.gradeSelect.appendChild(opt);
+      }
+      if (selectedGradeId && group.grades.some(g => g.id === selectedGradeId)) {
+        el.gradeSelect.value = selectedGradeId;
+      }
+      if (!skipApply) applySelectedGrade();
+    }
+
+    function getCurrentGrade() {
+      const catalog = getFullCatalog();
+      for (const group of catalog) {
+        const found = group.grades.find(g => g.id === el.gradeSelect.value);
+        if (found) return { manufacturer: group.manufacturer, grade: found };
+      }
+      return { manufacturer: BUILTIN_CATALOG[0].manufacturer, grade: BUILTIN_CATALOG[0].grades[0] };
+    }
+
+    function applySelectedGrade() {
+      const { grade } = getCurrentGrade();
+      el.gradeCategoryLabel.textContent = grade.category ? `Typ: ${grade.category}` : '';
+      el.bulkInput.value = grade.bulk.toFixed(2);
+
+      const nextG = grade.defaultG || (grade.grammages.includes(80) ? 80 : grade.grammages[0]);
+      const nextT = +(nextG * grade.bulk).toFixed(1);
+      el.grammageInput.value = nextG;
+      el.thicknessInput.value = nextT;
+
+      // Update core & wall
+      const coreIn = grade.defaultCore ?? 76;
+      const coreWall = grade.defaultWall ?? 8;
+      el.coreDiaInput.value = coreIn;
+      el.coreWallInput.value = coreWall;
+      const dOut = coreIn + 2 * coreWall;
+
+      // Update width (respecting selected width unit)
+      const widthMm = grade.defaultWidth ?? 240;
+      const wu = el.widthUnitSelect.value;
+      el.widthInput.value = wu === 'm' ? +(widthMm / 1000).toFixed(3) : wu === 'cm' ? +(widthMm / 10).toFixed(1) : widthMm;
+
+      // Update default factory roll length, diameter/radius & weight
+      const lenKm = grade.defaultLenKm ?? 11.5;
+      const lenM = lenKm * 1000;
+      const diaMm = Math.round(Math.sqrt(dOut * dOut + (4 * lenM * nextT) / Math.PI));
+      const weightKg = (lenM * widthMm * nextG) / 1_000_000;
+
+      const dimFactor = el.dimUnitSelect.value === 'cm' ? 10 : 1;
+      const dimVal = (dimType === 'radius' ? diaMm / 2 : diaMm) / dimFactor;
+      el.outerDimInput.value = +dimVal.toFixed(1);
+
+      el.targetLengthInput.value = el.lengthUnitSelect.value === 'm' ? Math.round(lenM) : +lenKm.toFixed(2);
+      el.targetWeightInput.value = +weightKg.toFixed(1);
+
+      renderGrammageChips(grade.grammages, nextG);
+      calculate();
+    }
+
+    function renderGrammageChips(grammages, activeG) {
+      el.grammageChips.innerHTML = '';
+      for (const g of grammages) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = Math.abs(g - activeG) < 0.01;
+        btn.className = `px-2.5 py-1 text-xs font-mono tabular-nums rounded-md border transition cursor-pointer ${
+          isActive
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+        }`;
+        btn.textContent = `${g} g`;
+        btn.addEventListener('click', () => {
+          el.grammageInput.value = g;
+          const bulk = parseFloat(el.bulkInput.value) || 1.25;
+          el.thicknessInput.value = (g * bulk).toFixed(1);
+          renderGrammageChips(grammages, g);
+          calculate();
+        });
+        el.grammageChips.appendChild(btn);
+      }
+    }
+
+    // === Mode & DimType Switching ===
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.className = `mode-tab flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-lg transition cursor-pointer ${
+          active
+            ? 'bg-[var(--secondary)] text-[var(--foreground)] font-semibold border border-[var(--border)]'
+            : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+      el.modeDimPanel.classList.toggle('hidden', mode !== 'dim');
+      el.modeLengthPanel.classList.toggle('hidden', mode !== 'length');
+      el.modeWeightPanel.classList.toggle('hidden', mode !== 'weight');
+      calculate();
+    }
+
+    function setDimType(type) {
+      if (dimType !== type) {
+        const val = parseFloat(el.outerDimInput.value);
+        if (Number.isFinite(val) && val > 0) {
+          el.outerDimInput.value = type === 'radius' ? +(val / 2).toFixed(2) : +(val * 2).toFixed(2);
+        }
+      }
+      dimType = type;
+      const activeCls = 'dim-type-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]';
+      const idleCls = 'dim-type-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      el.btnUseDiameter.className = type === 'diameter' ? activeCls : idleCls;
+      el.btnUseRadius.className = type === 'radius' ? activeCls : idleCls;
+      el.outerDimLabel.textContent = type === 'diameter' ? 'Vnější průměr role (D)' : 'Vnější poloměr role (r)';
+      calculate();
+    }
+
+    // === Core Physics Calculation ===
+    function calculate() {
+      const g = parseFloat(el.grammageInput.value);
+      const t = parseFloat(el.thicknessInput.value);
+      const bulk = parseFloat(el.bulkInput.value);
+      const coreIn = parseFloat(el.coreDiaInput.value) || 0;
+      const coreWall = parseFloat(el.coreWallInput.value) || 0;
+      const dOut = coreIn + 2 * coreWall; // mm
+      const rawWidth = parseFloat(el.widthInput.value);
+      const widthFactor = el.widthUnitSelect.value === 'm' ? 1000 : (el.widthUnitSelect.value === 'cm' ? 10 : 1);
+      const width = rawWidth * widthFactor; // mm
+      const coreWeight = parseFloat(el.coreWeightInput.value) || 0;
+      const tightness = (parseFloat(el.tightnessInput.value) || 100) / 100;
+
+      el.effectiveCoreBadge.textContent = `Vnější Ø dutinky: ${fmtNum(dOut, coreWall % 1 ? 1 : 0)} mm`;
+
+      if (g > 0 && t > 0) {
+        el.paperDensityBadge.textContent = `${fmtNum(g / t, 2)} g/cm³`;
+      } else {
+        el.paperDensityBadge.textContent = '—';
+      }
+
+      const showError = (msg) => {
+        el.errorBanner.textContent = msg;
+        el.errorBanner.classList.remove('hidden');
+        lastResult = null;
+      };
+      el.errorBanner.classList.add('hidden');
+
+      if (!(g > 0) || !(t > 0) || !(width > 0) || dOut < 0 || !(tightness > 0)) {
+        showError('Zadejte prosím kladné hodnoty pro gramáž, tloušťku papíru a šířku role.');
+        return;
+      }
+
+      let D_mm = 0;
+      let L_m = 0;
+      let M_kg = 0;
+
+      if (currentMode === 'dim') {
+        const rawDim = parseFloat(el.outerDimInput.value);
+        const factor = el.dimUnitSelect.value === 'cm' ? 10 : 1;
+        if (!(rawDim > 0)) {
+          showError('Zadejte kladný průměr nebo poloměr role.');
+          return;
+        }
+        D_mm = (dimType === 'radius' ? rawDim * 2 : rawDim) * factor;
+        if (D_mm <= dOut) {
+          showError(`Vnější průměr role (${fmtNum(D_mm, 0)} mm) musí být větší než vnější průměr dutinky (${fmtNum(dOut, 0)} mm).`);
+          renderSvg(D_mm, dOut, coreIn, width);
+          return;
+        }
+        L_m = (Math.PI * (D_mm * D_mm - dOut * dOut)) / (4 * t) * tightness;
+        M_kg = (L_m * width * g) / 1_000_000;
+      } else if (currentMode === 'length') {
+        const rawLen = parseFloat(el.targetLengthInput.value);
+        if (!(rawLen > 0)) {
+          showError('Zadejte kladnou délku návinu.');
+          return;
+        }
+        L_m = el.lengthUnitSelect.value === 'km' ? rawLen * 1000 : rawLen;
+        D_mm = Math.sqrt(dOut * dOut + (4 * L_m * t) / (Math.PI * tightness));
+        M_kg = (L_m * width * g) / 1_000_000;
+      } else if (currentMode === 'weight') {
+        const rawW = parseFloat(el.targetWeightInput.value);
+        if (!(rawW > 0)) {
+          showError('Zadejte kladnou hmotnost papíru.');
+          return;
+        }
+        M_kg = rawW;
+        L_m = (M_kg * 1_000_000) / (width * g);
+        D_mm = Math.sqrt(dOut * dOut + (4 * L_m * t) / (Math.PI * tightness));
+      }
+
+      const R_mm = D_mm / 2;
+      const L_km = L_m / 1000;
+      const area_m2 = L_m * (width / 1000);
+      const layerHeight_mm = (D_mm - dOut) / 2;
+      const wraps = (layerHeight_mm * 1000) / t * tightness;
+      const brutto_kg = M_kg + coreWeight;
+
+      el.resWeightKg.textContent = `${fmtNum(M_kg, M_kg >= 100 ? 1 : 2)} kg`;
+      el.resWeightSub.textContent = coreWeight > 0
+        ? `Brutto (s dutinkou): ${fmtNum(brutto_kg, 1)} kg`
+        : `${fmtNum(M_kg / (width / 1000), 1)} kg na 1 m šířky`;
+
+      el.resLengthKm.textContent = `${fmtNum(L_km, 3)} km`;
+      el.resLengthM.textContent = `${fmtNum(L_m, 0)} m`;
+
+      el.resDia.textContent = `${fmtNum(D_mm, 1)} mm`;
+      el.resRadius.textContent = `${fmtNum(R_mm, 1)} mm`;
+      el.resWidth.textContent = `${fmtNum(width, 0)} mm`;
+      el.resArea.textContent = `${fmtNum(area_m2, 0)} m²`;
+      el.resWraps.textContent = fmtNum(wraps, 0);
+      el.resLayerHeight.textContent = `${fmtNum(layerHeight_mm, 1)} mm`;
+      el.svgSummaryLabel.textContent = `Ø ${fmtNum(D_mm, 0)} × Š ${fmtNum(width, 0)} mm`;
+
+      const { manufacturer, grade } = getCurrentGrade();
+      lastResult = {
+        id: Date.now(),
+        manufacturer,
+        gradeName: grade.name,
+        grammage: g,
+        thickness: t,
+        bulk,
+        D_mm,
+        dOut,
+        width,
+        L_km,
+        M_kg,
+        brutto_kg
+      };
+
+      renderSvg(D_mm, dOut, coreIn, width);
+    }
+
+    // === Independent Paper Selector for Tab 2 (Job) ===
+    function populateJobManufacturers(selectedMfg) {
+      const catalog = getFullCatalog();
+      const prev = selectedMfg || el.jobMfgSelect.value;
+      el.jobMfgSelect.innerHTML = '';
+      for (const group of catalog) {
+        const opt = document.createElement('option');
+        opt.value = group.manufacturer;
+        opt.textContent = group.manufacturer;
+        el.jobMfgSelect.appendChild(opt);
+      }
+      if (prev && catalog.some(g => g.manufacturer === prev)) {
+        el.jobMfgSelect.value = prev;
+      }
+      populateJobGrades();
+    }
+
+    function populateJobGrades(selectedGradeId, skipApply = false) {
+      const catalog = getFullCatalog();
+      const group = catalog.find(g => g.manufacturer === el.jobMfgSelect.value) || catalog[0];
+      el.jobGradeSelect.innerHTML = '';
+      for (const grade of group.grades) {
+        const opt = document.createElement('option');
+        opt.value = grade.id;
+        opt.textContent = `${grade.name} (vol. ${fmtNum(grade.bulk, 2)})`;
+        el.jobGradeSelect.appendChild(opt);
+      }
+      if (selectedGradeId && group.grades.some(g => g.id === selectedGradeId)) {
+        el.jobGradeSelect.value = selectedGradeId;
+      }
+      if (!skipApply) applyJobGrade();
+    }
+
+    function getCurrentJobGrade() {
+      const catalog = getFullCatalog();
+      for (const group of catalog) {
+        const found = group.grades.find(g => g.id === el.jobGradeSelect.value);
+        if (found) return { manufacturer: group.manufacturer, grade: found };
+      }
+      return { manufacturer: BUILTIN_CATALOG[0].manufacturer, grade: BUILTIN_CATALOG[0].grades[0] };
+    }
+
+    function applyJobGrade() {
+      const { grade } = getCurrentJobGrade();
+      const nextG = grade.defaultG || (grade.grammages.includes(80) ? 80 : grade.grammages[0]);
+      el.jobGrammageInput.value = nextG;
+      el.jobThicknessInput.value = (nextG * grade.bulk).toFixed(1);
+      el.jobRollWidthInput.value = grade.defaultWidth ?? 240;
+      el.jobRollLenKmInput.value = grade.defaultLenKm ?? 11.5;
+      calculateJob();
+    }
+
+    function copyTab1ToJob() {
+      if (!lastResult) return;
+      el.jobMfgSelect.value = lastResult.manufacturer;
+      const { grade } = getCurrentGrade();
+      populateJobGrades(grade.id, true);
+      el.jobGrammageInput.value = lastResult.grammage;
+      el.jobThicknessInput.value = lastResult.thickness;
+      el.jobRollWidthInput.value = Math.round(lastResult.width);
+      el.jobRollLenKmInput.value = +lastResult.L_km.toFixed(3);
+      calculateJob();
+    }
+
+    // === Job & Roll Count Calculation (Tab 2 — fully independent) ===
+    function calculateJob() {
+      el.jobWarnBanner.classList.add('hidden');
+      const warn = (msg) => {
+        el.jobWarnBanner.textContent = msg;
+        el.jobWarnBanner.classList.remove('hidden');
+      };
+
+      const g = parseFloat(el.jobGrammageInput.value);
+      const t = parseFloat(el.jobThicknessInput.value);
+      const rollWidth = parseFloat(el.jobRollWidthInput.value);
+      const rollLenKm = parseFloat(el.jobRollLenKmInput.value);
+
+      if (!(g > 0) || !(rollWidth > 0) || !(rollLenKm > 0)) {
+        el.jobRollRefBadge.textContent = '1 role = —';
+        warn('Zadejte kladnou gramáž, šířku role a návin 1 celé role (km).');
+        return;
+      }
+
+      const rollLenM = rollLenKm * 1000;
+      const rollKg = (rollLenM * rollWidth * g) / 1_000_000;
+      const estDiaMm = t > 0 ? Math.sqrt(92 * 92 + (4 * rollLenM * t) / Math.PI) : 0;
+
+      el.jobRollRefBadge.textContent = estDiaMm > 0
+        ? `1 role = ${fmtNum(rollLenKm, 2)} km / ${fmtNum(rollKg, 1)} kg (~Ø ${fmtNum(estDiaMm, 0)} mm)`
+        : `1 role = ${fmtNum(rollLenKm, 2)} km / ${fmtNum(rollKg, 1)} kg`;
+
+      const cutLen = parseFloat(el.jobLengthInput.value);
+      const itemW = parseFloat(el.jobWidthInput.value);
+      const qty = parseFloat(el.jobQtyInput.value);
+      const gap = parseFloat(el.jobGapInput.value) || 0;
+      const reservePct = parseFloat(el.jobReservePctInput.value) || 0;
+      const setupM = parseFloat(el.jobSetupMetersInput.value) || 0;
+      const coreWasteM = parseFloat(el.jobCoreWasteInput.value) || 0;
+
+      if (el.jobAutoLanes.checked && itemW > 0 && rollWidth > 0) {
+        const autoL = Math.max(1, Math.floor(rollWidth / itemW));
+        el.jobLanesInput.value = autoL;
+      }
+
+      const lanes = Math.max(1, Math.floor(parseFloat(el.jobLanesInput.value) || 1));
+
+      if (!(cutLen > 0) || !(qty > 0)) {
+        warn('Zadejte kladnou délku výtisku (krok řezu) a celkový náklad.');
+        return;
+      }
+
+      const usableRollM = rollLenM - coreWasteM;
+      if (usableRollM <= 0) {
+        warn(`Zbytek na dutince (${fmtNum(coreWasteM, 0)} m) je větší nebo roven délce celé role (${fmtNum(rollLenM, 0)} m).`);
+        return;
+      }
+
+      const usedWidth = itemW > 0 ? lanes * itemW : 0;
+      if (usedWidth > rollWidth + 0.01) {
+        warn(`Pozor: ${lanes} × ${fmtNum(itemW, 1)} mm = ${fmtNum(usedWidth, 1)} mm přesahuje šířku role (${fmtNum(rollWidth, 0)} mm)!`);
+      }
+
+      if (usedWidth > 0) {
+        const trimMm = rollWidth - usedWidth;
+        const trimPct = (trimMm / rollWidth) * 100;
+        el.jobWidthUsage.textContent = trimMm >= 0
+          ? `${lanes} × ${fmtNum(itemW, 1)} = ${fmtNum(usedWidth, 1)} mm (ořez ${fmtNum(trimMm, 1)} mm / ${fmtNum(trimPct, 1)} %)`
+          : `${lanes} × ${fmtNum(itemW, 1)} = ${fmtNum(usedWidth, 1)} mm (přesah ${fmtNum(-trimMm, 1)} mm)`;
+      } else {
+        el.jobWidthUsage.textContent = `${lanes} užitků vedle sebe`;
+      }
+
+      const rowsNeeded = Math.ceil(qty / lanes);
+      const netMeters = (rowsNeeded * (cutLen + gap)) / 1000;
+      const reserveMeters = netMeters * (reservePct / 100) + setupM;
+      const totalMeters = netMeters + reserveMeters;
+
+      const netKm = netMeters / 1000;
+      const reserveKm = reserveMeters / 1000;
+      const totalKm = totalMeters / 1000;
+
+      const totalKg = (totalMeters * rollWidth * g) / 1_000_000;
+      const reserveKg = (reserveMeters * rollWidth * g) / 1_000_000;
+
+      const exactRolls = totalMeters / usableRollM;
+      const wholeRolls = Math.ceil(exactRolls);
+      const wholeRollsTotalKg = wholeRolls * rollKg;
+
+      const frac = exactRolls - Math.floor(exactRolls);
+      const lastRollPct = frac === 0 && exactRolls > 0 ? 100 : frac * 100;
+      const leftoverUsableM = wholeRolls * usableRollM - totalMeters;
+      const leftoverTotalM = leftoverUsableM + coreWasteM;
+      const leftoverKg = (leftoverTotalM * rollWidth * g) / 1_000_000;
+
+      el.jobWholeRolls.textContent = pluralRole(wholeRolls);
+      el.jobExactRolls.textContent = `Přesně: ${fmtNum(exactRolls, 2)} rolí`;
+      el.jobWholeRollsKg.textContent = `(celkem ${fmtNum(wholeRollsTotalKg, 0)} kg)`;
+
+      el.jobLastRollPct.textContent = `${fmtNum(lastRollPct, 1)} %`;
+      el.jobLastRollBar.style.width = `${Math.min(100, Math.max(0, lastRollPct)).toFixed(1)}%`;
+      el.jobLeftoverInfo.textContent = `Zůstatek na poslední roli: ${fmtNum(leftoverTotalM / 1000, 2)} km (${fmtNum(leftoverKg, 1)} kg)`;
+
+      el.jobTotalKm.textContent = `${fmtNum(totalKm, 3)} km`;
+      el.jobNetKm.textContent = `Čistá: ${fmtNum(netKm, 3)} km`;
+      el.jobTotalKg.textContent = `${fmtNum(totalKg, 1)} kg`;
+      el.jobReserveInfo.textContent = `Rezerva: +${fmtNum(reserveKm, 2)} km (+${fmtNum(reserveKg, 1)} kg)`;
+    }
+
+    // === Live SVG Roll Cross-Section ===
+    function renderSvg(D_mm, dOut_mm, dIn_mm, width_mm = 240) {
+      const svg = el.rollSvg;
+      const cx = 135;
+      const cy = 110;
+      const maxR = 84;
+
+      const valid = D_mm > dOut_mm && D_mm > 0;
+      const outerR = maxR;
+      const coreOutR = valid ? Math.max(10, (dOut_mm / D_mm) * maxR) : 20;
+      const coreInR = valid && dIn_mm > 0 ? Math.max(5, (dIn_mm / D_mm) * maxR) : coreOutR * 0.8;
+
+      let rings = '';
+      if (valid) {
+        const steps = 6;
+        for (let i = 1; i < steps; i++) {
+          const r = coreOutR + ((outerR - coreOutR) * i) / steps;
+          rings += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="none" stroke="var(--border)" stroke-width="0.8" stroke-dasharray="3 3" opacity="0.7" />`;
+        }
+      }
+
+      const layerMm = valid ? (D_mm - dOut_mm) / 2 : 0;
+
+      svg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${outerR}" fill="var(--secondary)" stroke="var(--primary)" stroke-width="2.5" />
+        ${rings}
+        <circle cx="${cx}" cy="${cy}" r="${coreOutR.toFixed(1)}" fill="var(--muted-foreground)" opacity="0.35" stroke="var(--foreground)" stroke-width="1.5" />
+        <circle cx="${cx}" cy="${cy}" r="${coreInR.toFixed(1)}" fill="var(--card)" stroke="var(--border)" stroke-width="1" />
+        <circle cx="${cx}" cy="${cy}" r="2.2" fill="var(--foreground)" />
+
+        <line x1="${cx}" y1="${cy}" x2="${cx + outerR}" y2="${cy}" stroke="var(--primary)" stroke-width="1.8" />
+        <text x="${cx + outerR * 0.55}" y="${cy - 6}" text-anchor="middle" fill="var(--primary)" font-size="12" font-family="monospace" font-weight="600">r</text>
+
+        <line x1="${cx - outerR}" y1="${cy}" x2="${cx - coreOutR}" y2="${cy}" stroke="var(--foreground)" stroke-width="1.4" stroke-dasharray="2 2" />
+        <text x="${cx - (outerR + coreOutR) / 2}" y="${cy - 6}" text-anchor="middle" fill="var(--foreground)" font-size="12" font-family="monospace">h</text>
+
+        <line x1="${cx - outerR}" y1="${cy + outerR + 14}" x2="${cx + outerR}" y2="${cy + outerR + 14}" stroke="var(--muted-foreground)" stroke-width="1.2" />
+        <line x1="${cx - outerR}" y1="${cy + outerR + 9}" x2="${cx - outerR}" y2="${cy + outerR + 19}" stroke="var(--muted-foreground)" stroke-width="1.2" />
+        <line x1="${cx + outerR}" y1="${cy + outerR + 9}" x2="${cx + outerR}" y2="${cy + outerR + 19}" stroke="var(--muted-foreground)" stroke-width="1.2" />
+        <text x="${cx}" y="${cy + outerR + 27}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="monospace">D = ${valid ? fmtNum(D_mm, 0) : '—'} mm</text>
+
+        <g transform="translate(245, 32)" font-size="12" fill="var(--foreground)">
+          <circle cx="6" cy="0" r="5" fill="var(--secondary)" stroke="var(--primary)" stroke-width="1.5" />
+          <text x="18" y="4" font-weight="600">Návin papíru</text>
+          <text x="18" y="21" fill="var(--muted-foreground)" font-family="monospace">r = ${valid ? fmtNum(D_mm / 2, 1) : '—'} mm</text>
+          <text x="18" y="38" fill="var(--muted-foreground)" font-family="monospace">h = ${valid ? fmtNum(layerMm, 1) : '—'} mm</text>
+          <text x="18" y="55" fill="var(--muted-foreground)" font-family="monospace">Š = ${fmtNum(width_mm, 0)} mm</text>
+
+          <circle cx="6" cy="84" r="5" fill="var(--muted-foreground)" opacity="0.45" stroke="var(--foreground)" stroke-width="1" />
+          <text x="18" y="88" font-weight="600">Dutinka</text>
+          <text x="18" y="105" fill="var(--muted-foreground)" font-family="monospace">Ø vnější = ${fmtNum(dOut_mm, 0)} mm</text>
+          <text x="18" y="122" fill="var(--muted-foreground)" font-family="monospace">Ø vnitřní = ${fmtNum(dIn_mm, 0)} mm</text>
+        </g>
+      `;
+    }
+
+    // === Factory Catalog Reference Table (Tab 3) ===
+    function renderFactoryCatalog() {
+      const filter = el.catalogFilterSelect.value;
+      const items = filter === 'all' ? FACTORY_REELS : FACTORY_REELS.filter(r => r.cat === filter);
+      el.factoryCatalogBody.innerHTML = '';
+
+      for (const r of items) {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[var(--background)] transition';
+        tr.innerHTML = `
+          <td class="py-2 pr-3 font-medium text-[var(--foreground)]">${escapeHtml(r.label)}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(r.g, 0)} g/m²</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(r.t, 0)} µm</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${r.core} mm</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(r.lenKm, r.lenKm % 1 ? 3 : 1)} km</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">~${fmtNum(r.diaMm, 0)} mm</td>
+          <td class="py-2 px-2 text-[var(--muted-foreground)]">${escapeHtml(r.widths)}</td>
+          <td class="py-2 pl-2 text-right">
+            <button type="button" class="load-factory-btn px-2.5 py-1 text-xs font-medium rounded-md bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[var(--foreground)] transition cursor-pointer">
+              Načíst
+            </button>
+          </td>
+        `;
+        tr.querySelector('.load-factory-btn').addEventListener('click', () => {
+          el.manufacturerSelect.value = r.mfg;
+          populateGrades(r.gradeId, true);
+          el.grammageInput.value = r.g;
+          el.thicknessInput.value = r.t;
+          el.bulkInput.value = (r.t / r.g).toFixed(2);
+          const { grade } = getCurrentGrade();
+          el.gradeCategoryLabel.textContent = grade.category ? `Typ: ${grade.category}` : '';
+          renderGrammageChips(grade.grammages, r.g);
+
+          el.coreDiaInput.value = r.core;
+          el.coreWallInput.value = r.wall;
+          el.widthUnitSelect.value = 'mm';
+          prevWidthUnit = 'mm';
+          el.widthInput.step = '5';
+          el.widthInput.value = r.defaultW;
+
+          if (r.loadMode === 'length') {
+            el.lengthUnitSelect.value = 'km';
+            el.targetLengthInput.value = r.lenKm;
+            setMode('length');
+          } else {
+            el.dimUnitSelect.value = 'mm';
+            setDimType('diameter');
+            el.outerDimInput.value = r.diaMm;
+            setMode('dim');
+          }
+          setTab('calc');
+        });
+        el.factoryCatalogBody.appendChild(tr);
+      }
+    }
+
+    // === Comparison Table ===
+    function renderCompareTable() {
+      el.compareBody.innerHTML = '';
+      if (compareList.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="8" class="py-5 text-center text-xs text-[var(--muted-foreground)]">Zatím prázdné — klikněte na „+ Přidat do srovnání“ pro uložení aktuální role.</td>`;
+        el.compareBody.appendChild(tr);
+        el.compareFoot.classList.add('hidden');
+        return;
+      }
+
+      let totalKm = 0;
+      let totalKg = 0;
+
+      for (const item of compareList) {
+        totalKm += item.L_km;
+        totalKg += item.M_kg;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[var(--background)] transition';
+        tr.innerHTML = `
+          <td class="py-2 pr-3">
+            <div class="font-medium text-[var(--foreground)]">${escapeHtml(item.manufacturer)}</div>
+            <div class="text-[var(--muted-foreground)]">${escapeHtml(item.gradeName)}</div>
+          </td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(item.grammage, 0)} g/m²</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(item.thickness, 1)} µm</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(item.D_mm, 0)} / ${fmtNum(item.dOut, 0)} mm</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtNum(item.width, 0)} mm</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(item.L_km, 3)} km</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold">${fmtNum(item.M_kg, 1)} kg</td>
+          <td class="py-2 pl-2 text-right">
+            <button data-remove="${item.id}" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1.5 py-0.5" title="Odebrat">✕</button>
+          </td>
+        `;
+        el.compareBody.appendChild(tr);
+      }
+
+      el.compareFoot.classList.remove('hidden');
+      el.compareCount.textContent = compareList.length;
+      el.compareTotalKm.textContent = `${fmtNum(totalKm, 3)} km`;
+      el.compareTotalKg.textContent = `${fmtNum(totalKg, 1)} kg`;
+
+      el.compareBody.querySelectorAll('[data-remove]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.remove);
+          compareList = compareList.filter(i => i.id !== id);
+          saveStorage();
+          renderCompareTable();
+        });
+      });
+    }
+
+    function exportCsv() {
+      if (compareList.length === 0) return;
+      const header = ['Vyrobce', 'Papir', 'Gramaz_gm2', 'Tloustka_um', 'Volumen_cm3g', 'Prumer_role_mm', 'Prumer_dutinky_mm', 'Sirka_mm', 'Navin_km', 'Hmotnost_kg'];
+      const rows = compareList.map(i => [
+        `"${i.manufacturer.replace(/"/g, '""')}"`,
+        `"${i.gradeName.replace(/"/g, '""')}"`,
+        i.grammage,
+        i.thickness.toFixed(1),
+        i.bulk.toFixed(2),
+        i.D_mm.toFixed(1),
+        i.dOut.toFixed(1),
+        i.width,
+        i.L_km.toFixed(3),
+        i.M_kg.toFixed(2)
+      ].join(';'));
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'role_papiru_srovnani.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // === Event Listeners ===
+    document.querySelectorAll('.app-tab').forEach(btn => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+    document.getElementById('btnGoToJob').addEventListener('click', () => {
+      copyTab1ToJob();
+      setTab('job');
+    });
+    document.getElementById('btnCopyFromTab1').addEventListener('click', copyTab1ToJob);
+
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    el.btnUseDiameter.addEventListener('click', () => setDimType('diameter'));
+    el.btnUseRadius.addEventListener('click', () => setDimType('radius'));
+
+    el.manufacturerSelect.addEventListener('change', () => populateGrades());
+    el.gradeSelect.addEventListener('change', () => applySelectedGrade());
+
+    el.grammageInput.addEventListener('input', () => {
+      const g = parseFloat(el.grammageInput.value);
+      const bulk = parseFloat(el.bulkInput.value);
+      if (g > 0 && bulk > 0) el.thicknessInput.value = (g * bulk).toFixed(1);
+      const { grade } = getCurrentGrade();
+      renderGrammageChips(grade.grammages, g);
+      calculate();
+    });
+
+    el.thicknessInput.addEventListener('input', () => {
+      const g = parseFloat(el.grammageInput.value);
+      const t = parseFloat(el.thicknessInput.value);
+      if (g > 0 && t > 0) el.bulkInput.value = (t / g).toFixed(2);
+      calculate();
+    });
+
+    el.bulkInput.addEventListener('input', () => {
+      const g = parseFloat(el.grammageInput.value);
+      const bulk = parseFloat(el.bulkInput.value);
+      if (g > 0 && bulk > 0) el.thicknessInput.value = (g * bulk).toFixed(1);
+      calculate();
+    });
+
+    [
+      el.outerDimInput, el.dimUnitSelect, el.targetLengthInput, el.lengthUnitSelect,
+      el.targetWeightInput, el.coreDiaInput, el.coreWallInput, el.widthInput,
+      el.coreWeightInput, el.tightnessInput
+    ].forEach(input => input.addEventListener('input', calculate));
+
+    el.widthUnitSelect.addEventListener('change', () => {
+      const toMm = (u) => (u === 'm' ? 1000 : u === 'cm' ? 10 : 1);
+      const val = parseFloat(el.widthInput.value);
+      const newUnit = el.widthUnitSelect.value;
+      if (Number.isFinite(val) && val > 0) {
+        const mm = val * toMm(prevWidthUnit);
+        const converted = mm / toMm(newUnit);
+        el.widthInput.value = +converted.toFixed(newUnit === 'm' ? 3 : newUnit === 'cm' ? 1 : 0);
+      }
+      el.widthInput.step = newUnit === 'm' ? '0.05' : newUnit === 'cm' ? '1' : '5';
+      prevWidthUnit = newUnit;
+      calculate();
+    });
+
+    document.querySelectorAll('.dia-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const diaMm = parseFloat(btn.dataset.dia);
+        const factor = el.dimUnitSelect.value === 'cm' ? 10 : 1;
+        const val = (dimType === 'radius' ? diaMm / 2 : diaMm) / factor;
+        el.outerDimInput.value = +val.toFixed(1);
+        calculate();
+      });
+    });
+
+    document.querySelectorAll('.len-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const km = parseFloat(btn.dataset.lenKm);
+        el.targetLengthInput.value = el.lengthUnitSelect.value === 'm' ? km * 1000 : km;
+        calculate();
+      });
+    });
+
+    document.querySelectorAll('.core-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.coreDiaInput.value = btn.dataset.core;
+        el.coreWallInput.value = btn.dataset.wall;
+        calculate();
+      });
+    });
+
+    document.querySelectorAll('.width-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mm = parseFloat(btn.dataset.width);
+        const u = el.widthUnitSelect.value;
+        el.widthInput.value = u === 'm' ? +(mm / 1000).toFixed(3) : u === 'cm' ? +(mm / 10).toFixed(1) : mm;
+        calculate();
+      });
+    });
+
+    document.querySelectorAll('.apply-width-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mm = parseFloat(btn.dataset.applyWidth);
+        el.widthUnitSelect.value = 'mm';
+        prevWidthUnit = 'mm';
+        el.widthInput.step = '5';
+        el.widthInput.value = mm;
+        calculate();
+        setTab('calc');
+      });
+    });
+
+    el.catalogFilterSelect.addEventListener('change', renderFactoryCatalog);
+
+    // Job Calculator listeners (independent paper & roll selection)
+    el.jobMfgSelect.addEventListener('change', () => populateJobGrades());
+    el.jobGradeSelect.addEventListener('change', () => applyJobGrade());
+
+    el.jobGrammageInput.addEventListener('input', () => {
+      const g = parseFloat(el.jobGrammageInput.value);
+      const { grade } = getCurrentJobGrade();
+      if (g > 0 && grade && grade.bulk > 0) {
+        el.jobThicknessInput.value = (g * grade.bulk).toFixed(1);
+      }
+      calculateJob();
+    });
+
+    [
+      el.jobThicknessInput, el.jobRollWidthInput, el.jobRollLenKmInput,
+      el.jobLengthInput, el.jobWidthInput, el.jobQtyInput, el.jobGapInput,
+      el.jobReservePctInput, el.jobSetupMetersInput, el.jobCoreWasteInput
+    ].forEach(input => input.addEventListener('input', calculateJob));
+
+    document.querySelectorAll('.job-rw-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.jobRollWidthInput.value = btn.dataset.jobRw;
+        calculateJob();
+      });
+    });
+
+    document.querySelectorAll('.job-rlen-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.jobRollLenKmInput.value = btn.dataset.jobRlen;
+        calculateJob();
+      });
+    });
+
+    el.jobAutoLanes.addEventListener('change', calculateJob);
+    el.jobLanesInput.addEventListener('input', () => {
+      el.jobAutoLanes.checked = false;
+      calculateJob();
+    });
+
+    document.querySelectorAll('.fmt-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.jobWidthInput.value = btn.dataset.fmtW;
+        el.jobLengthInput.value = btn.dataset.fmtL;
+        el.jobAutoLanes.checked = true;
+        calculateJob();
+      });
+    });
+
+    document.getElementById('btnAddCompare').addEventListener('click', () => {
+      if (!lastResult) return;
+      compareList.push({ ...lastResult, id: Date.now() + Math.random() });
+      saveStorage();
+      renderCompareTable();
+    });
+
+    document.getElementById('btnClearCompare').addEventListener('click', () => {
+      compareList = [];
+      saveStorage();
+      renderCompareTable();
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      el.dimUnitSelect.value = 'mm';
+      setDimType('diameter');
+      el.outerDimInput.value = 1000;
+      el.coreDiaInput.value = 76;
+      el.coreWallInput.value = 8;
+      el.widthUnitSelect.value = 'mm';
+      prevWidthUnit = 'mm';
+      el.widthInput.step = '5';
+      el.widthInput.value = 240;
+      el.coreWeightInput.value = 0;
+      el.tightnessInput.value = 100;
+      el.targetLengthInput.value = 11.5;
+      el.targetWeightInput.value = 250;
+
+      el.jobRollWidthInput.value = 240;
+      el.jobRollLenKmInput.value = 11.5;
+      el.jobLengthInput.value = 304.8;
+      el.jobWidthInput.value = 240;
+      el.jobQtyInput.value = 50000;
+      el.jobAutoLanes.checked = true;
+      el.jobGapInput.value = 0;
+      el.jobReservePctInput.value = 5;
+      el.jobSetupMetersInput.value = 200;
+      el.jobCoreWasteInput.value = 50;
+
+      populateManufacturers('Amber (Arctic Paper)');
+      populateJobManufacturers('Amber (Arctic Paper)');
+      setMode('dim');
+    });
+
+    // Custom Paper Modal
+    const updateCustomBulk = () => {
+      const g = parseFloat(el.customGrammage.value);
+      const t = parseFloat(el.customThickness.value);
+      el.customBulkPreview.textContent = (g > 0 && t > 0) ? `${fmtNum(t / g, 2)} cm³/g` : '—';
+    };
+    el.customGrammage.addEventListener('input', updateCustomBulk);
+    el.customThickness.addEventListener('input', updateCustomBulk);
+
+    const closeModal = () => el.customModal.classList.add('hidden');
+    document.getElementById('btnOpenCustomModal').addEventListener('click', () => {
+      el.customModal.classList.remove('hidden');
+      updateCustomBulk();
+    });
+    document.getElementById('btnCloseCustomModal').addEventListener('click', closeModal);
+    document.getElementById('btnCancelCustom').addEventListener('click', closeModal);
+    el.customModal.addEventListener('click', (e) => {
+      if (e.target === el.customModal) closeModal();
+    });
+
+    el.customPaperForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mfg = el.customMfg.value.trim();
+      const name = el.customName.value.trim();
+      const g = parseFloat(el.customGrammage.value);
+      const t = parseFloat(el.customThickness.value);
+      if (!mfg || !name || !(g > 0) || !(t > 0)) return;
+
+      const newId = `custom-${Date.now()}`;
+      const newGrade = {
+        id: newId,
+        manufacturer: mfg,
+        name,
+        category: 'Vlastní',
+        bulk: +(t / g).toFixed(3),
+        grammages: [g]
+      };
+      customPapers.push(newGrade);
+      saveStorage();
+      populateManufacturers(mfg);
+      populateGrades(newId);
+      populateJobManufacturers(el.jobMfgSelect.value);
+      el.customPaperForm.reset();
+      closeModal();
+    });
+
+    // === Init ===
+    loadStorage();
+    populateManufacturers('Amber (Arctic Paper)');
+    populateJobManufacturers('Amber (Arctic Paper)');
+    setDimType('diameter');
+    setMode('dim');
+    setTab('calc');
+    renderCompareTable();
+    renderFactoryCatalog();
+
+    // === Light / Dark Theme Toggle ===
+    const THEME_KEY = 'paper_roll_calc_theme_v1';
+    function applyTheme(mode) {
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+    }
+    const savedTheme = localStorage.getItem(THEME_KEY)
+      || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(savedTheme);
+    const btnTheme = document.getElementById('btnToggleTheme');
+    if (btnTheme) {
+      btnTheme.addEventListener('click', () => {
+        const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem(THEME_KEY, next); } catch {}
+      });
+    }
