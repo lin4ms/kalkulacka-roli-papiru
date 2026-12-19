@@ -144,10 +144,13 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       btnFilterToday: document.getElementById('btnFilterToday'),
       btnFilterAll: document.getElementById('btnFilterAll'),
       btnSaveCurrentCalc: document.getElementById('btnSaveCurrentCalc'),
+      logGroupToggle: document.getElementById('logGroupToggle'),
       logFilteredSummary: document.getElementById('logFilteredSummary'),
       btnExportLogCsv: document.getElementById('btnExportLogCsv'),
       btnClearLog: document.getElementById('btnClearLog'),
+      logTableHead: document.getElementById('logTableHead'),
       logTableBody: document.getElementById('logTableBody'),
+      logTableFoot: document.getElementById('logTableFoot'),
 
       manufacturerSelect: document.getElementById('manufacturerSelect'),
       gradeSelect: document.getElementById('gradeSelect'),
@@ -1118,117 +1121,336 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       setTab('log');
     }
 
+    function summarizeLogs(entries) {
+      const map = new Map();
+      for (const item of entries) {
+        const gKey = Math.round((Number(item.grammage) || 0) * 10) / 10;
+        const wKey = Math.round((Number(item.width) || 0) * 10) / 10;
+        const key = `${item.manufacturer}||${item.gradeName}||${gKey}||${wKey}`;
+
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            manufacturer: item.manufacturer,
+            gradeName: item.gradeName,
+            grammage: gKey,
+            width: wKey,
+            count: 0,
+            calcCount: 0,
+            jobCount: 0,
+            totalKm: 0,
+            totalKg: 0,
+            totalQty: 0,
+            totalWholeRolls: 0,
+            totalExactRolls: 0,
+            firstTs: item.timestamp,
+            lastTs: item.timestamp,
+            entryIds: []
+          });
+        }
+        const grp = map.get(key);
+        grp.count += 1;
+        if (item.type === 'job') {
+          grp.jobCount += 1;
+          grp.totalQty += Number(item.qty) || 0;
+          grp.totalWholeRolls += Number(item.wholeRolls) || 0;
+          grp.totalExactRolls += Number(item.exactRolls) || 0;
+        } else {
+          grp.calcCount += 1;
+        }
+        grp.totalKm += Number(item.L_km) || 0;
+        grp.totalKg += Number(item.M_kg) || 0;
+        if (item.timestamp < grp.firstTs) grp.firstTs = item.timestamp;
+        if (item.timestamp > grp.lastTs) grp.lastTs = item.timestamp;
+        grp.entryIds.push(item.id);
+      }
+
+      return Array.from(map.values()).sort((a, b) =>
+        a.manufacturer.localeCompare(b.manufacturer, 'cs')
+        || a.gradeName.localeCompare(b.gradeName, 'cs')
+        || (a.grammage - b.grammage)
+        || (a.width - b.width)
+      );
+    }
+
     function renderLogTable() {
       const filtered = getFilteredLogs();
-      el.logFilteredSummary.textContent = `Zobrazeno ${filtered.length} z ${queryLog.length} záznamů`;
-      el.btnExportLogCsv.textContent = `Export CSV (${filtered.length})`;
+      const isGrouped = Boolean(el.logGroupToggle && el.logGroupToggle.checked);
+      const groups = isGrouped ? summarizeLogs(filtered) : [];
+
+      if (isGrouped) {
+        el.logFilteredSummary.textContent = filtered.length > 0
+          ? `Souhrn: ${groups.length} položek (sečteno z ${filtered.length} dotazů)`
+          : `Souhrn: 0 položek (z ${queryLog.length} celkem)`;
+        el.btnExportLogCsv.textContent = `Export CSV souhrn (${groups.length})`;
+      } else {
+        el.logFilteredSummary.textContent = `Zobrazeno ${filtered.length} z ${queryLog.length} záznamů`;
+        el.btnExportLogCsv.textContent = `Export CSV (${filtered.length})`;
+      }
+
       el.btnExportLogCsv.disabled = filtered.length === 0;
       el.btnExportLogCsv.classList.toggle('opacity-40', filtered.length === 0);
       el.btnExportLogCsv.classList.toggle('cursor-not-allowed', filtered.length === 0);
+
+      if (isGrouped) {
+        el.logTableHead.innerHTML = `
+          <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+            <th class="py-2 pr-2 font-medium">Výrobce &amp; papír</th>
+            <th class="py-2 px-2 font-medium text-right">Gramáž</th>
+            <th class="py-2 px-2 font-medium text-right">Šířka role</th>
+            <th class="py-2 px-2 font-medium text-right">Počet</th>
+            <th class="py-2 px-2 font-medium text-right">Celkem délka (km)</th>
+            <th class="py-2 px-2 font-medium text-right">Celkem hmotnost (kg)</th>
+            <th class="py-2 px-2 font-medium text-right">Zakázky / Rolí</th>
+            <th class="py-2 pl-2 font-medium text-right">Akce</th>
+          </tr>
+        `;
+      } else {
+        el.logTableHead.innerHTML = `
+          <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+            <th class="py-2 pr-2 font-medium whitespace-nowrap">Datum a čas</th>
+            <th class="py-2 px-2 font-medium">Typ</th>
+            <th class="py-2 px-2 font-medium">Výrobce &amp; papír</th>
+            <th class="py-2 px-2 font-medium">Parametry</th>
+            <th class="py-2 px-2 font-medium text-right">Délka (km)</th>
+            <th class="py-2 px-2 font-medium text-right">Hmotnost (kg)</th>
+            <th class="py-2 px-2 font-medium text-right">Zakázka / Rolí</th>
+            <th class="py-2 pl-2 font-medium text-right">Akce</th>
+          </tr>
+        `;
+      }
 
       el.logTableBody.innerHTML = '';
       if (filtered.length === 0) {
         const tr = document.createElement('tr');
         tr.innerHTML = `<td colspan="8" class="py-6 text-center text-xs text-[var(--muted-foreground)]">V zadaném časovém rozmezí nejsou žádné záznamy. Proveďte výpočet v záložce 1 nebo 2, nebo upravte filtr data.</td>`;
         el.logTableBody.appendChild(tr);
+        el.logTableFoot.classList.add('hidden');
         return;
       }
 
-      for (const item of [...filtered].reverse()) {
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-[var(--background)] transition';
+      let grandKm = 0;
+      let grandKg = 0;
+      let grandWholeRolls = 0;
+      let grandExactRolls = 0;
+      let grandJobCount = 0;
 
-        const typeBadge = item.type === 'job'
-          ? '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-semibold">Zakázka</span>'
-          : '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Role</span>';
+      if (isGrouped) {
+        for (const grp of groups) {
+          grandKm += grp.totalKm;
+          grandKg += grp.totalKg;
+          grandWholeRolls += grp.totalWholeRolls;
+          grandExactRolls += grp.totalExactRolls;
+          grandJobCount += grp.jobCount;
 
-        const paramsText = item.type === 'job'
-          ? `${fmtNum(item.grammage, 0)} g/m² · Š ${fmtNum(item.width, 0)} mm · ${fmtNum(item.itemW, 0)}×${fmtNum(item.cutLen, 1)} mm · rez. ${fmtNum(item.reservePct, 1)} %`
-          : `${fmtNum(item.grammage, 0)} g/m² · ${fmtNum(item.thickness, 1)} µm · Ø ${fmtNum(item.D_mm, 0)} / ${fmtNum(item.dOut, 0)} mm · Š ${fmtNum(item.width, 0)} mm`;
+          const countParts = [];
+          if (grp.calcCount > 0) countParts.push(`${grp.calcCount}× role`);
+          if (grp.jobCount > 0) countParts.push(`${grp.jobCount}× zakázka`);
 
-        const jobCol = item.type === 'job'
-          ? `<div class="font-semibold text-[var(--primary)]">${pluralRole(item.wholeRolls)} <span class="font-normal text-[var(--muted-foreground)]">(${fmtNum(item.exactRolls, 2)})</span></div><div class="text-[var(--muted-foreground)]">${fmtNum(item.qty, 0)} ks</div>`
-          : '<span class="text-[var(--muted-foreground)]">—</span>';
+          const jobCol = grp.jobCount > 0
+            ? `<div class="font-semibold text-[var(--primary)]">${pluralRole(grp.totalWholeRolls)} <span class="font-normal text-[var(--muted-foreground)]">(${fmtNum(grp.totalExactRolls, 2)})</span></div><div class="text-[var(--muted-foreground)]">${fmtNum(grp.totalQty, 0)} ks</div>`
+            : '<span class="text-[var(--muted-foreground)]">—</span>';
 
-        tr.innerHTML = `
-          <td class="py-2 pr-2 font-mono tabular-nums whitespace-nowrap text-[var(--muted-foreground)]">${escapeHtml(formatDateTimeCs(item.timestamp))}</td>
-          <td class="py-2 px-2 whitespace-nowrap">${typeBadge}</td>
-          <td class="py-2 px-2">
-            <div class="font-medium text-[var(--foreground)]">${escapeHtml(item.manufacturer)}</div>
-            <div class="text-[var(--muted-foreground)]">${escapeHtml(item.gradeName)}</div>
-          </td>
-          <td class="py-2 px-2 text-[var(--muted-foreground)] font-mono tabular-nums">${escapeHtml(paramsText)}</td>
-          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(item.L_km, 3)} km</td>
-          <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold">${fmtNum(item.M_kg, 1)} kg</td>
-          <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">${jobCol}</td>
-          <td class="py-2 pl-2 text-right">
-            <button data-remove-log="${escapeHtml(item.id)}" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1.5 py-0.5" title="Odebrat záznam">✕</button>
-          </td>
-        `;
-        el.logTableBody.appendChild(tr);
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-[var(--background)] transition';
+          tr.innerHTML = `
+            <td class="py-2 pr-2">
+              <div class="font-medium text-[var(--foreground)]">${escapeHtml(grp.manufacturer)}</div>
+              <div class="text-[var(--muted-foreground)]">${escapeHtml(grp.gradeName)}</div>
+            </td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">${fmtNum(grp.grammage, 0)} g/m²</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap font-semibold">${fmtNum(grp.width, 0)} mm</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">
+              <div class="font-semibold text-[var(--foreground)]">${grp.count}×</div>
+              <div class="text-[10px] text-[var(--muted-foreground)]">${escapeHtml(countParts.join(', '))}</div>
+            </td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(grp.totalKm, 3)} km</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold">${fmtNum(grp.totalKg, 1)} kg</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">${jobCol}</td>
+            <td class="py-2 pl-2 text-right">
+              <button data-remove-group="${escapeHtml(grp.key)}" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1.5 py-0.5" title="Odebrat všechny záznamy této skupiny">✕</button>
+            </td>
+          `;
+          el.logTableBody.appendChild(tr);
+        }
+
+        el.logTableBody.querySelectorAll('[data-remove-group]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const grp = groups.find(g => g.key === btn.dataset.removeGroup);
+            if (!grp) return;
+            const idSet = new Set(grp.entryIds);
+            queryLog = queryLog.filter(entry => !idSet.has(entry.id));
+            saveLogStorage();
+            updateRecordingUi();
+            renderLogTable();
+          });
+        });
+      } else {
+        for (const item of [...filtered].reverse()) {
+          grandKm += Number(item.L_km) || 0;
+          grandKg += Number(item.M_kg) || 0;
+          if (item.type === 'job') {
+            grandJobCount += 1;
+            grandWholeRolls += Number(item.wholeRolls) || 0;
+            grandExactRolls += Number(item.exactRolls) || 0;
+          }
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-[var(--background)] transition';
+
+          const typeBadge = item.type === 'job'
+            ? '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-semibold">Zakázka</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Role</span>';
+
+          const paramsText = item.type === 'job'
+            ? `${fmtNum(item.grammage, 0)} g/m² · Š ${fmtNum(item.width, 0)} mm · ${fmtNum(item.itemW, 0)}×${fmtNum(item.cutLen, 1)} mm · rez. ${fmtNum(item.reservePct, 1)} %`
+            : `${fmtNum(item.grammage, 0)} g/m² · ${fmtNum(item.thickness, 1)} µm · Ø ${fmtNum(item.D_mm, 0)} / ${fmtNum(item.dOut, 0)} mm · Š ${fmtNum(item.width, 0)} mm`;
+
+          const jobCol = item.type === 'job'
+            ? `<div class="font-semibold text-[var(--primary)]">${pluralRole(item.wholeRolls)} <span class="font-normal text-[var(--muted-foreground)]">(${fmtNum(item.exactRolls, 2)})</span></div><div class="text-[var(--muted-foreground)]">${fmtNum(item.qty, 0)} ks</div>`
+            : '<span class="text-[var(--muted-foreground)]">—</span>';
+
+          tr.innerHTML = `
+            <td class="py-2 pr-2 font-mono tabular-nums whitespace-nowrap text-[var(--muted-foreground)]">${escapeHtml(formatDateTimeCs(item.timestamp))}</td>
+            <td class="py-2 px-2 whitespace-nowrap">${typeBadge}</td>
+            <td class="py-2 px-2">
+              <div class="font-medium text-[var(--foreground)]">${escapeHtml(item.manufacturer)}</div>
+              <div class="text-[var(--muted-foreground)]">${escapeHtml(item.gradeName)}</div>
+            </td>
+            <td class="py-2 px-2 text-[var(--muted-foreground)] font-mono tabular-nums">${escapeHtml(paramsText)}</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[var(--primary)]">${fmtNum(item.L_km, 3)} km</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums font-semibold">${fmtNum(item.M_kg, 1)} kg</td>
+            <td class="py-2 px-2 text-right font-mono tabular-nums whitespace-nowrap">${jobCol}</td>
+            <td class="py-2 pl-2 text-right">
+              <button data-remove-log="${escapeHtml(item.id)}" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer px-1.5 py-0.5" title="Odebrat záznam">✕</button>
+            </td>
+          `;
+          el.logTableBody.appendChild(tr);
+        }
+
+        el.logTableBody.querySelectorAll('[data-remove-log]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.removeLog;
+            queryLog = queryLog.filter(entry => entry.id !== id);
+            saveLogStorage();
+            updateRecordingUi();
+            renderLogTable();
+          });
+        });
       }
 
-      el.logTableBody.querySelectorAll('[data-remove-log]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.removeLog;
-          queryLog = queryLog.filter(entry => entry.id !== id);
-          saveLogStorage();
-          updateRecordingUi();
-          renderLogTable();
-        });
-      });
+      el.logTableFoot.classList.remove('hidden');
+      const footLabel = isGrouped
+        ? `Celkem (${groups.length} typů / ${filtered.length} dotazů)`
+        : `Celkem (${filtered.length} dotazů)`;
+      const footRoles = grandJobCount > 0
+        ? `${pluralRole(grandWholeRolls)} (${fmtNum(grandExactRolls, 2)})`
+        : '—';
+
+      el.logTableFoot.innerHTML = `
+        <tr>
+          <td colspan="4" class="py-2.5 pr-2 text-[var(--foreground)]">${escapeHtml(footLabel)}</td>
+          <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--primary)]">${fmtNum(grandKm, 3)} km</td>
+          <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--foreground)]">${fmtNum(grandKg, 1)} kg</td>
+          <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--primary)]">${escapeHtml(footRoles)}</td>
+          <td></td>
+        </tr>
+      `;
     }
 
     function exportLogCsv() {
       const filtered = getFilteredLogs();
       if (filtered.length === 0) return;
 
+      const isGrouped = Boolean(el.logGroupToggle && el.logGroupToggle.checked);
       const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-      const header = [
-        'Datum_Cas',
-        'Typ',
-        'Vyrobce',
-        'Papir',
-        'Gramaz_gm2',
-        'Tloustka_um',
-        'Prumer_role_mm',
-        'Dutinka_mm',
-        'Sirka_role_mm',
-        'Delka_km',
-        'Hmotnost_kg',
-        'Format_mm',
-        'Naklad_ks',
-        'Rezerva_pct',
-        'Pocet_roli_cele',
-        'Pocet_roli_presne'
-      ];
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
-      const rows = filtered.map(i => [
-        csvEscape(formatDateTimeCs(i.timestamp)),
-        csvEscape(i.type === 'job' ? 'Zakázka' : 'Přepočet role'),
-        csvEscape(i.manufacturer),
-        csvEscape(i.gradeName),
-        i.grammage,
-        Number.isFinite(i.thickness) ? i.thickness.toFixed(1) : '',
-        i.type === 'calc' && Number.isFinite(i.D_mm) ? i.D_mm.toFixed(1) : '',
-        i.type === 'calc' && Number.isFinite(i.dOut) ? i.dOut.toFixed(1) : '',
-        i.width,
-        Number.isFinite(i.L_km) ? i.L_km.toFixed(3) : '',
-        Number.isFinite(i.M_kg) ? i.M_kg.toFixed(2) : '',
-        i.type === 'job' ? csvEscape(`${i.itemW}x${i.cutLen}`) : '',
-        i.type === 'job' ? i.qty : '',
-        i.type === 'job' ? i.reservePct : '',
-        i.type === 'job' ? i.wholeRolls : '',
-        i.type === 'job' && Number.isFinite(i.exactRolls) ? i.exactRolls.toFixed(2) : ''
-      ].join(';'));
+      let header;
+      let rows;
+      let filename;
+
+      if (isGrouped) {
+        const groups = summarizeLogs(filtered);
+        header = [
+          'Vyrobce',
+          'Papir',
+          'Gramaz_gm2',
+          'Sirka_role_mm',
+          'Pocet_zaznamu',
+          'Pocet_roli_vypocet',
+          'Pocet_zakazek',
+          'Celkem_delka_km',
+          'Celkem_hmotnost_kg',
+          'Celkem_naklad_ks',
+          'Celkem_roli_cele',
+          'Celkem_roli_presne',
+          'Od_casu',
+          'Do_casu'
+        ];
+        rows = groups.map(g => [
+          csvEscape(g.manufacturer),
+          csvEscape(g.gradeName),
+          g.grammage,
+          g.width,
+          g.count,
+          g.calcCount,
+          g.jobCount,
+          g.totalKm.toFixed(3),
+          g.totalKg.toFixed(2),
+          g.jobCount > 0 ? g.totalQty : '',
+          g.jobCount > 0 ? g.totalWholeRolls : '',
+          g.jobCount > 0 ? g.totalExactRolls.toFixed(2) : '',
+          csvEscape(formatDateTimeCs(g.firstTs)),
+          csvEscape(formatDateTimeCs(g.lastTs))
+        ].join(';'));
+        filename = `kalkulacka_roli_souhrn_${stamp}.csv`;
+      } else {
+        header = [
+          'Datum_Cas',
+          'Typ',
+          'Vyrobce',
+          'Papir',
+          'Gramaz_gm2',
+          'Tloustka_um',
+          'Prumer_role_mm',
+          'Dutinka_mm',
+          'Sirka_role_mm',
+          'Delka_km',
+          'Hmotnost_kg',
+          'Format_mm',
+          'Naklad_ks',
+          'Rezerva_pct',
+          'Pocet_roli_cele',
+          'Pocet_roli_presne'
+        ];
+        rows = filtered.map(i => [
+          csvEscape(formatDateTimeCs(i.timestamp)),
+          csvEscape(i.type === 'job' ? 'Zakázka' : 'Přepočet role'),
+          csvEscape(i.manufacturer),
+          csvEscape(i.gradeName),
+          i.grammage,
+          Number.isFinite(i.thickness) ? i.thickness.toFixed(1) : '',
+          i.type === 'calc' && Number.isFinite(i.D_mm) ? i.D_mm.toFixed(1) : '',
+          i.type === 'calc' && Number.isFinite(i.dOut) ? i.dOut.toFixed(1) : '',
+          i.width,
+          Number.isFinite(i.L_km) ? i.L_km.toFixed(3) : '',
+          Number.isFinite(i.M_kg) ? i.M_kg.toFixed(2) : '',
+          i.type === 'job' ? csvEscape(`${i.itemW}x${i.cutLen}`) : '',
+          i.type === 'job' ? i.qty : '',
+          i.type === 'job' ? i.reservePct : '',
+          i.type === 'job' ? i.wholeRolls : '',
+          i.type === 'job' && Number.isFinite(i.exactRolls) ? i.exactRolls.toFixed(2) : ''
+        ].join(';'));
+        filename = `kalkulacka_roli_dotazy_${stamp}.csv`;
+      }
 
       const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       a.href = url;
-      a.download = `kalkulacka_roli_dotazy_${stamp}.csv`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -1414,7 +1636,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     el.btnStartRecord.addEventListener('click', startRecording);
     el.btnStopRecord.addEventListener('click', stopRecording);
 
-    [el.logFromInput, el.logToInput, el.logTypeFilter].forEach(ctrl => {
+    [el.logFromInput, el.logToInput, el.logTypeFilter, el.logGroupToggle].forEach(ctrl => {
       ctrl.addEventListener('input', renderLogTable);
       ctrl.addEventListener('change', renderLogTable);
     });
