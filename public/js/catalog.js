@@ -68,6 +68,16 @@ export const BUILTIN_CATALOG = [
     ]
   },
   {
+    manufacturer: 'Cartiere Ermolli (Emiliano Ermolli)',
+    grades: [
+      { id: 'ermolli-ermogrease', name: 'Ermogrease (nepromastitelný KIT 4–10, sáčky)', category: 'Nepromastitelný', bulk: 1.12, grammages: [35, 39, 40, 45, 50, 60, 70, 80, 100, 120, 150], defaultG: 40, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'ermolli-ermogrease-ff', name: 'Ermogrease FF (bezfluórový White / Havana)', category: 'Nepromastitelný FF', bulk: 1.15, grammages: [39, 40, 45, 50, 60, 70, 80], defaultG: 45, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'ermolli-ermopack', name: 'Ermopack (1str. nepromastitelný KIT 8, laminace)', category: 'Laminace / Gastro', bulk: 1.14, grammages: [35, 40, 45, 50, 60, 70, 80], defaultG: 40, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'ermolli-ermosil', name: 'Ermosil (pečicí silikonovaný do 220 °C)', category: 'Pečicí silikon.', bulk: 1.08, grammages: [39, 41, 45, 50, 60, 80, 120, 150], defaultG: 41, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'ermolli-glassine', name: 'Ermolli Glassine / technický kalandrovaný', category: 'Technický / Glassine', bulk: 0.90, grammages: [40, 50, 60, 70, 80, 90], defaultG: 60, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 }
+    ]
+  },
+  {
     manufacturer: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)',
     grades: [
       { id: 'kraft-brown-mg', name: 'Kraft hnědý hladký MG (sáčky pečivo, mouka)', category: 'Kraft hnědý', bulk: 1.30, grammages: [35, 40, 50, 60, 70, 80, 90, 100], defaultG: 50, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
@@ -140,5 +150,8 @@ export const FACTORY_REELS = [
   { cat: 'packaging', mfg: 'Nepromastitelné (KRPA / Metsä / Ahlstrom)', gradeId: 'gp-baking', label: 'Pečicí papír silikonovaný 41 g', g: 41, t: 44, core: 76, wall: 8, lenKm: 14.0, diaMm: 890, widths: '380, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
   { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-brown-mg', label: 'Kraft hnědý MG 40 / 50 g (sáčky)', g: 50, t: 65, core: 76, wall: 8, lenKm: 11.5, diaMm: 980, widths: '330, 420, 450, 480, 500 mm', loadMode: 'length', defaultW: 450 },
   { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-white-mg', label: 'Kraft bílý bělený MG 50 g (sáčky)', g: 50, t: 63, core: 76, wall: 8, lenKm: 11.5, diaMm: 965, widths: '330, 420, 450, 480, 500 mm', loadMode: 'length', defaultW: 450 },
+  { cat: 'packaging', mfg: 'Cartiere Ermolli (Emiliano Ermolli)', gradeId: 'ermolli-ermogrease', label: 'Ermolli Ermogrease 40 g (KIT 4–10)', g: 40, t: 45, core: 76, wall: 8, lenKm: 14.0, diaMm: 900, widths: '330, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'packaging', mfg: 'Cartiere Ermolli (Emiliano Ermolli)', gradeId: 'ermolli-ermogrease-ff', label: 'Ermolli Ermogrease FF 45 g (bezfluórový)', g: 45, t: 52, core: 76, wall: 8, lenKm: 14.0, diaMm: 968, widths: '330, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'packaging', mfg: 'Cartiere Ermolli (Emiliano Ermolli)', gradeId: 'ermolli-ermosil', label: 'Ermolli Ermosil 41 g (pečicí silikon.)', g: 41, t: 44, core: 76, wall: 8, lenKm: 14.0, diaMm: 890, widths: '380, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
   { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-brown-mg', label: 'Kraft hnědý MG 70 g (pevné sáčky)', g: 70, t: 91, core: 76, wall: 8, lenKm: 11.5, diaMm: 1158, widths: '420, 450, 480, 500 mm', loadMode: 'length', defaultW: 480 }
 ];
