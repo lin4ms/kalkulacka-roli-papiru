@@ -595,14 +595,17 @@
           <div class="lg:col-span-7 space-y-4">
             <!-- Format Presets -->
             <div class="space-y-1.5">
-              <span class="text-xs font-medium text-[var(--muted-foreground)]">Rychlé formáty tiskopisů (šířka × délka v běhu pásu)</span>
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Rychlé formáty tiskopisů &amp; válce 24" / 25" pro A4</span>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-fmt-w="240" data-fmt-l="304.8" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">12" tabelační (240×304,8)</button>
-                <button type="button" data-fmt-w="240" data-fmt-l="279.4" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">11" tabelační (240×279,4)</button>
-                <button type="button" data-fmt-w="240" data-fmt-l="152.4" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">6" tabelační (240×152,4)</button>
-                <button type="button" data-fmt-w="210" data-fmt-l="297" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 na výšku (210×297)</button>
-                <button type="button" data-fmt-w="297" data-fmt-l="210" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 na šířku (297×210)</button>
-                <button type="button" data-fmt-w="148" data-fmt-l="210" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A5 (148×210)</button>
+                <button type="button" data-fmt-w="210" data-fmt-l="297" data-fmt-gap="7.8" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--primary)] bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[var(--foreground)] font-medium cursor-pointer transition">24" válec: 2× A4 výška (krok 304,8)</button>
+                <button type="button" data-fmt-w="297" data-fmt-l="210" data-fmt-gap="1.67" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--primary)] bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[var(--foreground)] font-medium cursor-pointer transition">25" válec: 3× A4 šířka (krok 211,7)</button>
+                <button type="button" data-fmt-w="210" data-fmt-l="297" data-fmt-gap="20.5" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--primary)] bg-[var(--secondary)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[var(--foreground)] font-medium cursor-pointer transition">25" válec: 2× A4 výška (krok 317,5)</button>
+                <button type="button" data-fmt-w="240" data-fmt-l="304.8" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">12" tabelační (240×304,8)</button>
+                <button type="button" data-fmt-w="240" data-fmt-l="279.4" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">11" tabelační (240×279,4)</button>
+                <button type="button" data-fmt-w="240" data-fmt-l="152.4" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">6" tabelační (240×152,4)</button>
+                <button type="button" data-fmt-w="210" data-fmt-l="297" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 čistá výška (210×297)</button>
+                <button type="button" data-fmt-w="297" data-fmt-l="210" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A4 čistá šířka (297×210)</button>
+                <button type="button" data-fmt-w="148" data-fmt-l="210" data-fmt-gap="0" class="fmt-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">A5 (148×210)</button>
               </div>
             </div>
 
@@ -610,7 +613,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Délka / krok řezu (mm)</span>
-                <input id="jobLengthInput" type="number" step="0.2" min="1" max="10000" value="304.8"
+                <input id="jobLengthInput" type="number" step="0.1" min="1" max="10000" value="304.8"
                   class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
               <label class="block space-y-1">
@@ -640,7 +643,7 @@
               </div>
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Mezera / ořez v délce (mm)</span>
-                <input id="jobGapInput" type="number" step="0.5" min="0" max="500" value="0"
+                <input id="jobGapInput" type="number" step="0.01" min="0" max="500" value="0"
                   class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
             </div>

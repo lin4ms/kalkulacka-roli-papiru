@@ -941,6 +941,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js';
       btn.addEventListener('click', () => {
         el.jobWidthInput.value = btn.dataset.fmtW;
         el.jobLengthInput.value = btn.dataset.fmtL;
+        el.jobGapInput.value = btn.dataset.fmtGap ?? 0;
         el.jobAutoLanes.checked = true;
         calculateJob();
       });
