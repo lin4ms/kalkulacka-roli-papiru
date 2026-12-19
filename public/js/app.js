@@ -1,4 +1,4 @@
-import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js';
+import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
 
     const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
     const STORAGE_COMPARE_KEY = 'paper_roll_calc_compare_v1';
