@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "kalkulacka-roli-papiru"
+    "default": "kalkulacka-roli",
+    "production": "kalkulacka-roli"
   }
 }
