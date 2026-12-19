@@ -942,6 +942,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js';
         el.jobWidthInput.value = btn.dataset.fmtW;
         el.jobLengthInput.value = btn.dataset.fmtL;
         el.jobGapInput.value = btn.dataset.fmtGap ?? 0;
+        if (btn.dataset.fmtRw) el.jobRollWidthInput.value = btn.dataset.fmtRw;
         el.jobAutoLanes.checked = true;
         calculateJob();
       });
