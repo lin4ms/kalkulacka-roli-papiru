@@ -100,11 +100,14 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       } catch {}
     }
 
-    function saveLogStorage() {
+    function saveLogStorage(triggerBackup = true) {
       try {
         localStorage.setItem(STORAGE_LOG_KEY, JSON.stringify(queryLog));
         localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(recordSession));
       } catch {}
+      if (triggerBackup && isInitialized) {
+        writeAutoBackup('auto');
+      }
     }
 
     function getFullCatalog() {
@@ -151,6 +154,16 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       logTableHead: document.getElementById('logTableHead'),
       logTableBody: document.getElementById('logTableBody'),
       logTableFoot: document.getElementById('logTableFoot'),
+
+      btnPickBackupFile: document.getElementById('btnPickBackupFile'),
+      btnReconnectBackup: document.getElementById('btnReconnectBackup'),
+      btnDisconnectBackup: document.getElementById('btnDisconnectBackup'),
+      btnDownloadBackupJson: document.getElementById('btnDownloadBackupJson'),
+      btnRestoreBackup: document.getElementById('btnRestoreBackup'),
+      restoreBackupInput: document.getElementById('restoreBackupInput'),
+      backupStatusText: document.getElementById('backupStatusText'),
+      backupFallbackWrap: document.getElementById('backupFallbackWrap'),
+      backupAutoDownloadToggle: document.getElementById('backupAutoDownloadToggle'),
 
       manufacturerSelect: document.getElementById('manufacturerSelect'),
       gradeSelect: document.getElementById('gradeSelect'),
@@ -1452,6 +1465,358 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       URL.revokeObjectURL(url);
     }
 
+    // === Automatic Local File Backup (File System Access API + IndexedDB) & Restore ===
+    const BACKUP_DB_NAME = 'paper_roll_calc_backup_db_v1';
+    const BACKUP_STORE_NAME = 'handles';
+    const BACKUP_HANDLE_KEY = 'auto_backup_file';
+    const STORAGE_AUTO_DL_KEY = 'paper_roll_calc_auto_dl_v1';
+
+    let backupFileHandle = null;
+    let backupPermissionGranted = false;
+    let lastBackupAt = null;
+    let backupWriteQueue = Promise.resolve();
+
+    function openBackupDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB unavailable'));
+          return;
+        }
+        const req = indexedDB.open(BACKUP_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(BACKUP_STORE_NAME)) {
+            db.createObjectStore(BACKUP_STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveBackupHandleToDb(handle) {
+      try {
+        const db = await openBackupDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(BACKUP_STORE_NAME, 'readwrite');
+          tx.objectStore(BACKUP_STORE_NAME).put(handle, BACKUP_HANDLE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    async function loadBackupHandleFromDb() {
+      try {
+        const db = await openBackupDb();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(BACKUP_STORE_NAME, 'readonly');
+          const req = tx.objectStore(BACKUP_STORE_NAME).get(BACKUP_HANDLE_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function clearBackupHandleFromDb() {
+      try {
+        const db = await openBackupDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(BACKUP_STORE_NAME, 'readwrite');
+          tx.objectStore(BACKUP_STORE_NAME).delete(BACKUP_HANDLE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    function buildBackupJsonString() {
+      return JSON.stringify({
+        app: 'kalkulacka-roli-papiru',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        queryLog,
+        recordSession,
+        customPapers,
+        compareList
+      }, null, 2);
+    }
+
+    function buildBackupCsvString() {
+      const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const isGrouped = Boolean(el.logGroupToggle && el.logGroupToggle.checked);
+      if (isGrouped) {
+        const groups = summarizeLogs(queryLog);
+        const header = [
+          'Vyrobce', 'Papir', 'Gramaz_gm2', 'Sirka_role_mm', 'Pocet_zaznamu',
+          'Pocet_roli_vypocet', 'Pocet_zakazek', 'Celkem_delka_km', 'Celkem_hmotnost_kg',
+          'Celkem_naklad_ks', 'Celkem_roli_cele', 'Celkem_roli_presne', 'Od_casu', 'Do_casu'
+        ];
+        const rows = groups.map(g => [
+          csvEscape(g.manufacturer),
+          csvEscape(g.gradeName),
+          g.grammage,
+          g.width,
+          g.count,
+          g.calcCount,
+          g.jobCount,
+          g.totalKm.toFixed(3),
+          g.totalKg.toFixed(2),
+          g.jobCount > 0 ? g.totalQty : '',
+          g.jobCount > 0 ? g.totalWholeRolls : '',
+          g.jobCount > 0 ? g.totalExactRolls.toFixed(2) : '',
+          csvEscape(formatDateTimeCs(g.firstTs)),
+          csvEscape(formatDateTimeCs(g.lastTs))
+        ].join(';'));
+        return '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      }
+
+      const header = [
+        'Datum_Cas', 'Typ', 'Vyrobce', 'Papir', 'Gramaz_gm2', 'Tloustka_um',
+        'Prumer_role_mm', 'Dutinka_mm', 'Sirka_role_mm', 'Delka_km', 'Hmotnost_kg',
+        'Format_mm', 'Naklad_ks', 'Rezerva_pct', 'Pocet_roli_cele', 'Pocet_roli_presne'
+      ];
+      const rows = queryLog.map(i => [
+        csvEscape(formatDateTimeCs(i.timestamp)),
+        csvEscape(i.type === 'job' ? 'Zakázka' : 'Přepočet role'),
+        csvEscape(i.manufacturer),
+        csvEscape(i.gradeName),
+        i.grammage,
+        Number.isFinite(i.thickness) ? i.thickness.toFixed(1) : '',
+        i.type === 'calc' && Number.isFinite(i.D_mm) ? i.D_mm.toFixed(1) : '',
+        i.type === 'calc' && Number.isFinite(i.dOut) ? i.dOut.toFixed(1) : '',
+        i.width,
+        Number.isFinite(i.L_km) ? i.L_km.toFixed(3) : '',
+        Number.isFinite(i.M_kg) ? i.M_kg.toFixed(2) : '',
+        i.type === 'job' ? csvEscape(`${i.itemW}x${i.cutLen}`) : '',
+        i.type === 'job' ? i.qty : '',
+        i.type === 'job' ? i.reservePct : '',
+        i.type === 'job' ? i.wholeRolls : '',
+        i.type === 'job' && Number.isFinite(i.exactRolls) ? i.exactRolls.toFixed(2) : ''
+      ].join(';'));
+      return '\uFEFF' + [header.join(';'), ...rows].join('\n');
+    }
+
+    function downloadBackupJson() {
+      const json = buildBackupJsonString();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = `kalkulacka_roli_zaloha_${stamp}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateBackupUi(customMsg = null, isError = false) {
+      if (!el.backupStatusText) return;
+      const supportsFs = typeof window.showSaveFilePicker === 'function';
+
+      if (!supportsFs) {
+        if (el.btnPickBackupFile) el.btnPickBackupFile.classList.add('hidden');
+        if (el.btnReconnectBackup) el.btnReconnectBackup.classList.add('hidden');
+        if (el.btnDisconnectBackup) el.btnDisconnectBackup.classList.add('hidden');
+        if (el.backupFallbackWrap) el.backupFallbackWrap.classList.remove('hidden');
+        el.backupStatusText.textContent = customMsg
+          || 'Tento prohlížeč nepodporuje přímý přepis souboru — použijte automatické stažení nebo tlačítko „Stáhnout zálohu (JSON)“.';
+        el.backupStatusText.className = isError ? 'text-[var(--error)] font-medium' : 'text-[var(--muted-foreground)]';
+        return;
+      }
+
+      if (backupFileHandle && backupPermissionGranted) {
+        el.btnReconnectBackup.classList.add('hidden');
+        el.btnDisconnectBackup.classList.remove('hidden');
+        el.btnPickBackupFile.textContent = 'Změnit soubor zálohy';
+        const timePart = lastBackupAt ? ` · poslední uložení ${formatDateTimeCs(lastBackupAt)}` : '';
+        el.backupStatusText.textContent = customMsg
+          || `✓ Aktivní auto-záloha: „${backupFileHandle.name}“ (${queryLog.length} záznamů${timePart})`;
+        el.backupStatusText.className = isError ? 'text-[var(--error)] font-medium' : 'text-[var(--primary)] font-medium';
+      } else if (backupFileHandle && !backupPermissionGranted) {
+        el.btnReconnectBackup.classList.remove('hidden');
+        el.btnDisconnectBackup.classList.remove('hidden');
+        el.btnPickBackupFile.textContent = 'Vybrat jiný soubor';
+        el.backupStatusText.textContent = customMsg
+          || `Zapamatovaný soubor „${backupFileHandle.name}“ — klikněte na „Obnovit zápis do souboru“ pro pokračování auto-zálohy.`;
+        el.backupStatusText.className = 'text-[var(--warning)] font-medium';
+      } else {
+        el.btnReconnectBackup.classList.add('hidden');
+        el.btnDisconnectBackup.classList.add('hidden');
+        el.btnPickBackupFile.textContent = 'Vybrat soubor pro auto-zálohu';
+        el.backupStatusText.textContent = customMsg
+          || 'Auto-záloha do souboru není nastavena (záznamy jsou uloženy v prohlížeči).';
+        el.backupStatusText.className = isError ? 'text-[var(--error)] font-medium' : 'text-[var(--muted-foreground)]';
+      }
+    }
+
+    function writeAutoBackup(reason = 'auto') {
+      const supportsFs = typeof window.showSaveFilePicker === 'function';
+      if (!supportsFs) {
+        if (reason === 'auto' && el.backupAutoDownloadToggle && el.backupAutoDownloadToggle.checked) {
+          downloadBackupJson();
+        }
+        return Promise.resolve(false);
+      }
+
+      if (!backupFileHandle) return Promise.resolve(false);
+
+      backupWriteQueue = backupWriteQueue.then(async () => {
+        try {
+          const perm = await backupFileHandle.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') {
+            backupPermissionGranted = false;
+            updateBackupUi();
+            return false;
+          }
+          backupPermissionGranted = true;
+          const isCsv = backupFileHandle.name.toLowerCase().endsWith('.csv');
+          const content = isCsv ? buildBackupCsvString() : buildBackupJsonString();
+          const writable = await backupFileHandle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          lastBackupAt = new Date().toISOString();
+          updateBackupUi();
+          return true;
+        } catch (err) {
+          console.error('Auto-backup write error:', err);
+          updateBackupUi(`Chyba při zápisu do „${backupFileHandle.name}“ — zkuste soubor vybrat znovu.`, true);
+          return false;
+        }
+      });
+
+      return backupWriteQueue;
+    }
+
+    async function pickBackupFile() {
+      if (typeof window.showSaveFilePicker !== 'function') {
+        downloadBackupJson();
+        return;
+      }
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: 'kalkulacka_roli_zaloha.json',
+          types: [
+            {
+              description: 'Záloha kalkulačky rolí (JSON — plná obnova)',
+              accept: { 'application/json': ['.json'] }
+            },
+            {
+              description: 'Tabulka záznamů pro Excel (CSV)',
+              accept: { 'text/csv': ['.csv'] }
+            }
+          ]
+        });
+        backupFileHandle = handle;
+        backupPermissionGranted = true;
+        await saveBackupHandleToDb(handle);
+        await writeAutoBackup('init');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        updateBackupUi('Nepodařilo se otevřít soubor pro zálohu.', true);
+      }
+    }
+
+    async function reconnectBackupFile() {
+      if (!backupFileHandle) return;
+      try {
+        const perm = await backupFileHandle.requestPermission({ mode: 'readwrite' });
+        backupPermissionGranted = perm === 'granted';
+        if (backupPermissionGranted) {
+          await writeAutoBackup('reconnect');
+        } else {
+          updateBackupUi('Oprávnění k zápisu do souboru nebylo uděleno.', true);
+        }
+      } catch {
+        updateBackupUi('Nepodařilo se obnovit zápis — vyberte soubor znovu.', true);
+      }
+    }
+
+    async function disconnectBackupFile() {
+      backupFileHandle = null;
+      backupPermissionGranted = false;
+      lastBackupAt = null;
+      await clearBackupHandleFromDb();
+      updateBackupUi('Auto-záloha do souboru byla odpojena.');
+    }
+
+    async function restoreBackupFromFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || !Array.isArray(data.queryLog)) {
+          updateBackupUi('Vybraný soubor nemá platný formát zálohy kalkulačky (.json).', true);
+          return;
+        }
+
+        const existingIds = new Set(queryLog.map(item => item.id));
+        let addedCount = 0;
+        for (const item of data.queryLog) {
+          if (!item || !item.id || !item.timestamp) continue;
+          if (!existingIds.has(item.id)) {
+            queryLog.push(item);
+            existingIds.add(item.id);
+            addedCount++;
+          }
+        }
+        queryLog.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        if (queryLog.length > MAX_LOG_ENTRIES) {
+          queryLog = queryLog.slice(queryLog.length - MAX_LOG_ENTRIES);
+        }
+
+        if (Array.isArray(data.customPapers) && data.customPapers.length > 0) {
+          const existingCustomIds = new Set(customPapers.map(p => p.id));
+          let addedPapers = 0;
+          for (const cp of data.customPapers) {
+            if (cp && cp.id && !existingCustomIds.has(cp.id)) {
+              customPapers.push(cp);
+              existingCustomIds.add(cp.id);
+              addedPapers++;
+            }
+          }
+          if (addedPapers > 0) {
+            saveStorage();
+            populateManufacturers(el.manufacturerSelect.value);
+            populateJobManufacturers(el.jobMfgSelect.value);
+          }
+        }
+
+        saveLogStorage(true);
+        updateRecordingUi();
+        renderLogTable();
+        updateBackupUi(`✓ Obnoveno ze zálohy „${file.name}“: přidáno ${addedCount} nových záznamů (celkem ${queryLog.length}).`);
+      } catch {
+        updateBackupUi('Nepodařilo se načíst záložní soubor — zkontrolujte, že jde o platný .json.', true);
+      }
+    }
+
+    async function initAutoBackup() {
+      const supportsFs = typeof window.showSaveFilePicker === 'function';
+      if (!supportsFs) {
+        try {
+          if (el.backupAutoDownloadToggle) {
+            el.backupAutoDownloadToggle.checked = localStorage.getItem(STORAGE_AUTO_DL_KEY) === '1';
+          }
+        } catch {}
+        updateBackupUi();
+        return;
+      }
+
+      const savedHandle = await loadBackupHandleFromDb();
+      if (savedHandle) {
+        backupFileHandle = savedHandle;
+        try {
+          const perm = await savedHandle.queryPermission({ mode: 'readwrite' });
+          backupPermissionGranted = perm === 'granted';
+        } catch {
+          backupPermissionGranted = false;
+        }
+      }
+      updateBackupUi();
+    }
+
     // === Event Listeners ===
     document.querySelectorAll('.app-tab').forEach(btn => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
@@ -1622,7 +1987,9 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     });
 
     function flashConfirmButton(btn, originalText) {
-      btn.textContent = '✓ Uloženo do záznamu';
+      btn.textContent = (backupFileHandle && backupPermissionGranted)
+        ? '✓ Uloženo & zálohováno'
+        : '✓ Uloženo do záznamu';
       clearTimeout(btn._flashTimer);
       btn._flashTimer = setTimeout(() => {
         btn.textContent = originalText;
@@ -1644,6 +2011,27 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
         if (recordLogEntry('job', true)) {
           flashConfirmButton(btnConfirmJobLog, '✓ Potvrdit zakázku do záznamu');
         }
+      });
+    }
+
+    // Automatic Local File Backup & Restore Listeners
+    if (el.btnPickBackupFile) el.btnPickBackupFile.addEventListener('click', pickBackupFile);
+    if (el.btnReconnectBackup) el.btnReconnectBackup.addEventListener('click', reconnectBackupFile);
+    if (el.btnDisconnectBackup) el.btnDisconnectBackup.addEventListener('click', disconnectBackupFile);
+    if (el.btnDownloadBackupJson) el.btnDownloadBackupJson.addEventListener('click', downloadBackupJson);
+    if (el.btnRestoreBackup && el.restoreBackupInput) {
+      el.btnRestoreBackup.addEventListener('click', () => el.restoreBackupInput.click());
+      el.restoreBackupInput.addEventListener('change', async () => {
+        const file = el.restoreBackupInput.files && el.restoreBackupInput.files[0];
+        if (file) await restoreBackupFromFile(file);
+        el.restoreBackupInput.value = '';
+      });
+    }
+    if (el.backupAutoDownloadToggle) {
+      el.backupAutoDownloadToggle.addEventListener('change', () => {
+        try {
+          localStorage.setItem(STORAGE_AUTO_DL_KEY, el.backupAutoDownloadToggle.checked ? '1' : '0');
+        } catch {}
       });
     }
 
@@ -1807,6 +2195,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     }
     updateRecordingUi();
     renderLogTable();
+    initAutoBackup();
     isInitialized = true;
 
     // === Light / Dark Theme Toggle ===

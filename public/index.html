@@ -903,6 +903,50 @@
         </div>
       </section>
 
+      <!-- Automatic Local File Backup & Restore -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Automatická záloha do souboru na počítači</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Zvolte jednou soubor (<code>.json</code> pro plnou obnovu nebo <code>.csv</code> pro Excel) — po každé potvrzené roli se do něj záloha automaticky uloží.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btnPickBackupFile" type="button"
+              class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              Vybrat soubor pro auto-zálohu
+            </button>
+            <button id="btnReconnectBackup" type="button"
+              class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--background)] text-[var(--primary)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              Obnovit zápis do souboru
+            </button>
+            <button id="btnDisconnectBackup" type="button"
+              class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              Odpojit
+            </button>
+            <button id="btnDownloadBackupJson" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Stáhnout zálohu (JSON)
+            </button>
+            <button id="btnRestoreBackup" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Obnovit ze zálohy
+            </button>
+            <input id="restoreBackupInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <span id="backupStatusText" class="text-[var(--muted-foreground)]">
+            Auto-záloha do souboru není nastavena (záznamy jsou uloženy v prohlížeči).
+          </span>
+          <label id="backupFallbackWrap" class="hidden inline-flex items-center gap-1.5 text-[var(--foreground)] cursor-pointer select-none">
+            <input id="backupAutoDownloadToggle" type="checkbox" class="accent-[var(--primary)]" />
+            Automaticky stáhnout zálohu po každém potvrzení
+          </label>
+        </div>
+      </section>
+
       <!-- Date Range Filter & Export -->
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
