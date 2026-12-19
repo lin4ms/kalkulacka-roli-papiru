@@ -513,7 +513,6 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       };
 
       renderSvg(D_mm, dOut, coreIn, width);
-      if (isInitialized) scheduleAutoLog('calc');
     }
 
     // === Independent Paper Selector for Tab 2 (Job) ===
@@ -706,8 +705,6 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
         exactRolls,
         wholeRollsTotalKg
       };
-
-      if (isInitialized) scheduleAutoLog('job');
     }
 
     // === Live SVG Roll Cross-Section ===
@@ -1087,7 +1084,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
           el.logSessionStatus.textContent = `Dokončená relace (${sessionCount} dotazů) — připraveno k exportu`;
           el.logSessionStatus.className = 'font-semibold text-[var(--primary)] mt-0.5';
         } else {
-          el.logSessionStatus.textContent = 'Neaktivní (běží automatická historie)';
+          el.logSessionStatus.textContent = 'Neaktivní (ukládají se jen potvrzené výpočty)';
           el.logSessionStatus.className = 'font-semibold text-[var(--foreground)] mt-0.5';
         }
       }
@@ -1622,8 +1619,33 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       compareList.push({ ...lastResult, id: Date.now() + Math.random() });
       saveStorage();
       renderCompareTable();
-      recordLogEntry('calc', false);
     });
+
+    function flashConfirmButton(btn, originalText) {
+      btn.textContent = '✓ Uloženo do záznamu';
+      clearTimeout(btn._flashTimer);
+      btn._flashTimer = setTimeout(() => {
+        btn.textContent = originalText;
+      }, 1200);
+    }
+
+    const btnConfirmCalcLog = document.getElementById('btnConfirmCalcLog');
+    if (btnConfirmCalcLog) {
+      btnConfirmCalcLog.addEventListener('click', () => {
+        if (recordLogEntry('calc', true)) {
+          flashConfirmButton(btnConfirmCalcLog, '✓ Potvrdit do záznamu');
+        }
+      });
+    }
+
+    const btnConfirmJobLog = document.getElementById('btnConfirmJobLog');
+    if (btnConfirmJobLog) {
+      btnConfirmJobLog.addEventListener('click', () => {
+        if (recordLogEntry('job', true)) {
+          flashConfirmButton(btnConfirmJobLog, '✓ Potvrdit zakázku do záznamu');
+        }
+      });
+    }
 
     // Query Log & Recording Session Listeners
     el.logFromInput.step = '1';

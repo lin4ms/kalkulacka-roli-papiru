@@ -442,10 +442,16 @@
                 class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
                 Spočítat počet rolí pro zakázku &rarr;
               </button>
-              <button id="btnAddCompare" type="button"
-                class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-                + Přidat do srovnání
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnAddCompare" type="button"
+                  class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+                  + Přidat do srovnání
+                </button>
+                <button id="btnConfirmCalcLog" type="button"
+                  class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+                  ✓ Potvrdit do záznamu
+                </button>
+              </div>
             </div>
           </section>
 
@@ -752,6 +758,13 @@
                 <span id="jobWidthUsage" class="text-xs font-mono tabular-nums font-medium text-[var(--foreground)]">—</span>
               </div>
             </div>
+
+            <div class="flex justify-end pt-1">
+              <button id="btnConfirmJobLog" type="button"
+                class="w-full sm:w-auto px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+                ✓ Potvrdit zakázku do záznamu
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -859,7 +872,7 @@
           <div>
             <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Záznam dotazů a výpočtů (Start &rarr; Konec)</h2>
             <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-              Všechny ustálené výpočty ze záložky 1 i 2 se ukládají s přesným časem. Můžete spustit označenou relaci (od teď &rarr; konečný bod) nebo filtrovat od libovolného data.
+              Zapisují se pouze výpočty potvrzené tlačítkem <strong>„✓ Potvrdit do záznamu“</strong> (překlikávání parametrů se samo nezapisuje). Můžete spustit relaci od teď &rarr; konečný bod nebo filtrovat podle data.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -877,7 +890,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
             <div class="text-[var(--muted-foreground)]">Stav relace</div>
-            <div id="logSessionStatus" class="font-semibold text-[var(--foreground)] mt-0.5">Neaktivní (běží automatická historie)</div>
+            <div id="logSessionStatus" class="font-semibold text-[var(--foreground)] mt-0.5">Neaktivní (ukládají se jen potvrzené výpočty)</div>
           </div>
           <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
             <div class="text-[var(--muted-foreground)]">Začátek relace (Od)</div>
