@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidLogEntry(data) {
+      return data.id is string
+        && data.id.size() > 0 && data.id.size() <= 100
+        && data.timestamp is string
+        && data.timestamp.size() > 0 && data.timestamp.size() <= 64
+        && (data.type == 'calc' || data.type == 'job')
+        && data.manufacturer is string && data.manufacturer.size() <= 200
+        && data.gradeName is string && data.gradeName.size() <= 200
+        && data.grammage is number && data.grammage > 0 && data.grammage <= 5000
+        && data.width is number && data.width > 0 && data.width <= 20000;
+    }
+
+    match /users/{userId}/logs/{entryId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidLogEntry(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/meta/{docId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

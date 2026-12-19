@@ -1,4 +1,14 @@
 import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
+import {
+  getCloudUser,
+  onCloudAuthChange,
+  signInCloud,
+  signOutCloud,
+  saveLogEntryToCloud,
+  deleteLogEntriesFromCloud,
+  saveMetaToCloud,
+  syncWithCloud
+} from './cloud.js?v=2';
 
     const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
     const STORAGE_COMPARE_KEY = 'paper_roll_calc_compare_v1';
@@ -164,6 +174,14 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       backupStatusText: document.getElementById('backupStatusText'),
       backupFallbackWrap: document.getElementById('backupFallbackWrap'),
       backupAutoDownloadToggle: document.getElementById('backupAutoDownloadToggle'),
+
+      btnHeaderCloud: document.getElementById('btnHeaderCloud'),
+      headerCloudDot: document.getElementById('headerCloudDot'),
+      headerCloudLabel: document.getElementById('headerCloudLabel'),
+      btnCloudSignIn: document.getElementById('btnCloudSignIn'),
+      btnCloudSyncNow: document.getElementById('btnCloudSyncNow'),
+      btnCloudSignOut: document.getElementById('btnCloudSignOut'),
+      cloudStatusText: document.getElementById('cloudStatusText'),
 
       manufacturerSelect: document.getElementById('manufacturerSelect'),
       gradeSelect: document.getElementById('gradeSelect'),
@@ -1000,6 +1018,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
         queryLog = queryLog.slice(queryLog.length - MAX_LOG_ENTRIES);
       }
       saveLogStorage();
+      pushEntryToCloud(entry);
       updateRecordingUi();
       if (activeTab === 'log') renderLogTable();
       return true;
@@ -1114,6 +1133,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       el.logFromInput.value = toDateTimeLocal(nowIso);
       el.logToInput.value = '';
       saveLogStorage();
+      pushMetaToCloud();
       updateRecordingUi();
       renderLogTable();
     }
@@ -1127,6 +1147,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       el.logFromInput.value = toDateTimeLocal(recordSession.start);
       el.logToInput.value = toDateTimeLocal(nowIso);
       saveLogStorage();
+      pushMetaToCloud();
       updateRecordingUi();
       setTab('log');
     }
@@ -1291,6 +1312,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
             const idSet = new Set(grp.entryIds);
             queryLog = queryLog.filter(entry => !idSet.has(entry.id));
             saveLogStorage();
+            removeEntriesFromCloud(grp.entryIds);
             updateRecordingUi();
             renderLogTable();
           });
@@ -1343,6 +1365,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
             const id = btn.dataset.removeLog;
             queryLog = queryLog.filter(entry => entry.id !== id);
             saveLogStorage();
+            removeEntriesFromCloud([id]);
             updateRecordingUi();
             renderLogTable();
           });
@@ -1817,6 +1840,123 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       updateBackupUi();
     }
 
+    // === Cloud Backup (Firebase Auth + Firestore) ===
+    let lastCloudSyncAt = null;
+    let cloudSyncInProgress = false;
+
+    function updateCloudUi(customMsg = null, isError = false) {
+      const user = getCloudUser();
+      if (el.btnHeaderCloud) {
+        if (user) {
+          el.headerCloudDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+          el.headerCloudLabel.textContent = 'Cloud aktivní';
+          el.btnHeaderCloud.title = `Cloudová záloha aktivní (${user.email || user.displayName || 'Google'})`;
+        } else {
+          el.headerCloudDot.className = 'inline-block w-2 h-2 rounded-full bg-[var(--muted-foreground)]';
+          el.headerCloudLabel.textContent = 'Cloud záloha';
+          el.btnHeaderCloud.title = 'Přihlásit se Google účtem pro cloudovou zálohu';
+        }
+      }
+
+      if (!el.cloudStatusText) return;
+      if (user) {
+        el.btnCloudSignIn.classList.add('hidden');
+        el.btnCloudSyncNow.classList.remove('hidden');
+        el.btnCloudSignOut.classList.remove('hidden');
+        const label = user.email || user.displayName || 'Google účet';
+        const timePart = lastCloudSyncAt ? ` · uloženo ${formatDateTimeCs(lastCloudSyncAt)}` : '';
+        el.cloudStatusText.textContent = customMsg
+          || `✓ Cloud aktivní (${label}) · ${queryLog.length} záznamů${timePart}`;
+        el.cloudStatusText.className = isError ? 'text-[var(--error)] font-medium' : 'text-[var(--primary)] font-medium';
+      } else {
+        el.btnCloudSignIn.classList.remove('hidden');
+        el.btnCloudSyncNow.classList.add('hidden');
+        el.btnCloudSignOut.classList.add('hidden');
+        el.cloudStatusText.textContent = customMsg
+          || 'Nepřihlášeno — pro automatickou zálohu do cloudu se přihlaste Google účtem.';
+        el.cloudStatusText.className = isError ? 'text-[var(--error)] font-medium' : 'text-[var(--muted-foreground)]';
+      }
+    }
+
+    async function pushEntryToCloud(entry) {
+      if (!getCloudUser()) return;
+      try {
+        await saveLogEntryToCloud(entry);
+        lastCloudSyncAt = new Date().toISOString();
+        updateCloudUi();
+      } catch (err) {
+        console.error('Cloud save error:', err);
+        updateCloudUi('Nepodařilo se zálohovat záznam do cloudu (zkontrolujte připojení).', true);
+      }
+    }
+
+    async function removeEntriesFromCloud(ids) {
+      if (!getCloudUser() || !ids || ids.length === 0) return;
+      try {
+        await deleteLogEntriesFromCloud(ids);
+        lastCloudSyncAt = new Date().toISOString();
+        updateCloudUi();
+      } catch (err) {
+        console.error('Cloud delete error:', err);
+      }
+    }
+
+    async function pushMetaToCloud() {
+      if (!getCloudUser()) return;
+      try {
+        await saveMetaToCloud({ recordSession, customPapers });
+        lastCloudSyncAt = new Date().toISOString();
+        updateCloudUi();
+      } catch (err) {
+        console.error('Cloud meta save error:', err);
+      }
+    }
+
+    async function runCloudSync() {
+      if (!getCloudUser() || cloudSyncInProgress) return;
+      cloudSyncInProgress = true;
+      updateCloudUi('Synchronizuji s cloudem…');
+      try {
+        const res = await syncWithCloud(queryLog, customPapers, recordSession);
+        if (!res) return;
+
+        queryLog = res.mergedLogs.slice(-MAX_LOG_ENTRIES);
+        if (res.mergedCustomPapers.length !== customPapers.length) {
+          customPapers = res.mergedCustomPapers;
+          saveStorage();
+          populateManufacturers(el.manufacturerSelect.value);
+          populateJobManufacturers(el.jobMfgSelect.value);
+        }
+        if (res.mergedSession && !recordSession.active && res.mergedSession.start) {
+          recordSession = res.mergedSession;
+          el.logFromInput.value = toDateTimeLocal(recordSession.start);
+          el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
+        }
+
+        saveLogStorage(true);
+        updateRecordingUi();
+        renderLogTable();
+        lastCloudSyncAt = new Date().toISOString();
+        const user = getCloudUser();
+        const label = user ? (user.email || user.displayName || 'Google') : '';
+        updateCloudUi(`✓ Synchronizováno (${label}) · celkem ${queryLog.length} záznamů (${formatDateTimeCs(lastCloudSyncAt)})`);
+      } catch (err) {
+        console.error('Cloud sync error:', err);
+        updateCloudUi('Chyba synchronizace s cloudem — zkuste znovu.', true);
+      } finally {
+        cloudSyncInProgress = false;
+      }
+    }
+
+    function initCloudBackup() {
+      onCloudAuthChange((user) => {
+        updateCloudUi();
+        if (user) {
+          runCloudSync();
+        }
+      });
+    }
+
     // === Event Listeners ===
     document.querySelectorAll('.app-tab').forEach(btn => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
@@ -1987,7 +2127,8 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     });
 
     function flashConfirmButton(btn, originalText) {
-      btn.textContent = (backupFileHandle && backupPermissionGranted)
+      const hasBackup = Boolean(getCloudUser() || (backupFileHandle && backupPermissionGranted));
+      btn.textContent = hasBackup
         ? '✓ Uloženo & zálohováno'
         : '✓ Uloženo do záznamu';
       clearTimeout(btn._flashTimer);
@@ -2010,6 +2151,41 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       btnConfirmJobLog.addEventListener('click', () => {
         if (recordLogEntry('job', true)) {
           flashConfirmButton(btnConfirmJobLog, '✓ Potvrdit zakázku do záznamu');
+        }
+      });
+    }
+
+    // Cloud Backup Listeners (Firebase Auth + Firestore)
+    const handleCloudSignIn = async () => {
+      try {
+        updateCloudUi('Otevírám přihlášení Google…');
+        await signInCloud();
+      } catch (err) {
+        if (err && err.code === 'auth/popup-closed-by-user') {
+          updateCloudUi();
+          return;
+        }
+        console.error('Google Sign-In error:', err);
+        updateCloudUi(`Přihlášení se nezdařilo (${err?.code || 'chyba'}). Povolte vyskakovací okna a zkuste znovu.`, true);
+      }
+    };
+
+    if (el.btnHeaderCloud) {
+      el.btnHeaderCloud.addEventListener('click', () => {
+        if (getCloudUser()) setTab('log');
+        else handleCloudSignIn();
+      });
+    }
+    if (el.btnCloudSignIn) el.btnCloudSignIn.addEventListener('click', handleCloudSignIn);
+    if (el.btnCloudSyncNow) el.btnCloudSyncNow.addEventListener('click', runCloudSync);
+    if (el.btnCloudSignOut) {
+      el.btnCloudSignOut.addEventListener('click', async () => {
+        try {
+          await signOutCloud();
+          lastCloudSyncAt = null;
+          updateCloudUi('Odhlášeno z cloudu (lokální záznamy zůstávají v prohlížeči).');
+        } catch (err) {
+          console.error('Sign-Out error:', err);
         }
       });
     }
@@ -2087,10 +2263,12 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     el.btnClearLog.addEventListener('click', () => {
       if (queryLog.length === 0) return;
       if (!window.confirm(`Opravdu chcete vymazat celou historii dotazů (${queryLog.length} záznamů)?`)) return;
+      const removedIds = queryLog.map(e => e.id);
       queryLog = [];
       lastLoggedCalcSig = '';
       lastLoggedJobSig = '';
       saveLogStorage();
+      removeEntriesFromCloud(removedIds);
       updateRecordingUi();
       renderLogTable();
     });
@@ -2173,6 +2351,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
       };
       customPapers.push(newGrade);
       saveStorage();
+      pushMetaToCloud();
       populateManufacturers(mfg);
       populateGrades(newId);
       populateJobManufacturers(el.jobMfgSelect.value);
@@ -2196,6 +2375,7 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
     updateRecordingUi();
     renderLogTable();
     initAutoBackup();
+    initCloudBackup();
     isInitialized = true;
 
     // === Light / Dark Theme Toggle ===
