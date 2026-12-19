@@ -43,6 +43,40 @@ export const BUILTIN_CATALOG = [
     ]
   },
   {
+    manufacturer: 'Termopapíry (Koehler / Mitsubishi / Jujo / Hansol)',
+    grades: [
+      { id: 'thermo-std-48', name: 'Termopapír standard (BPA-free, pokladní)', category: 'Termo standard', bulk: 1.09, grammages: [44, 48, 55, 58, 65], defaultG: 48, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'thermo-std-55', name: 'Termopapír standard 55 g (pokladny / terminály)', category: 'Termo standard', bulk: 1.09, grammages: [48, 55, 58, 65], defaultG: 55, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'thermo-top', name: 'Termopapír Top-Coated (chráněný / etikety / váhy)', category: 'Termo Top', bulk: 1.05, grammages: [70, 75, 80, 95, 130], defaultG: 75, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'thermo-ticket', name: 'Termokarton (jízdenky / vstupenky / parkování)', category: 'Termokarton', bulk: 1.08, grammages: [130, 150, 175, 200], defaultG: 175, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 4.5 }
+    ]
+  },
+  {
+    manufacturer: 'Papíry na kotoučky (Pokladní & Registrační)',
+    grades: [
+      { id: 'pos-offset', name: 'Kotoučkový ofset (jehličkové pokladny / kalkulačky)', category: 'Kotoučky ofset', bulk: 1.25, grammages: [55, 60, 70, 80], defaultG: 60, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'pos-thermo', name: 'Kotoučkový termopapír (mateřská role 57/80 mm)', category: 'Kotoučky termo', bulk: 1.09, grammages: [44, 48, 55, 58], defaultG: 48, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'pos-ncr', name: 'Kotoučkový samopropisovací (CB+CF / SC)', category: 'Kotoučky NCR', bulk: 1.30, grammages: [54, 58, 60], defaultG: 58, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 }
+    ]
+  },
+  {
+    manufacturer: 'Nepromastitelné (KRPA / Metsä / Ahlstrom)',
+    grades: [
+      { id: 'gp-natural', name: 'Nepromastitelný bílý / přírodní (KIT 4–7, gastro)', category: 'Nepromastitelný', bulk: 1.12, grammages: [32, 35, 38, 40, 45, 50, 60], defaultG: 40, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'gp-baking', name: 'Pečicí papír silikonovaný (oboustranný)', category: 'Pečicí silikon.', bulk: 1.08, grammages: [39, 41, 45], defaultG: 41, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 14.0 },
+      { id: 'gp-butcher', name: 'Řeznický / pergamenová náhrada (s PE vrstvou)', category: 'Gastro / PE', bulk: 1.18, grammages: [40, 50, 60, 70], defaultG: 50, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 }
+    ]
+  },
+  {
+    manufacturer: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)',
+    grades: [
+      { id: 'kraft-brown-mg', name: 'Kraft hnědý hladký MG (sáčky pečivo, mouka)', category: 'Kraft hnědý', bulk: 1.30, grammages: [35, 40, 50, 60, 70, 80, 90, 100], defaultG: 50, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'kraft-white-mg', name: 'Kraft bílý bělený MG (pekárenské / lékárenské sáčky)', category: 'Kraft bílý', bulk: 1.26, grammages: [35, 40, 50, 60, 70, 80], defaultG: 50, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'kraft-ribbed', name: 'Kraft pruhovaný / žebrovaný (hnědý i bílý)', category: 'Kraft žebrovaný', bulk: 1.34, grammages: [40, 50, 60, 70, 80], defaultG: 60, defaultWidth: 450, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
+      { id: 'kraft-sack', name: 'Sack Kraft / pytlový kraft (vysokopevnostní)', category: 'Pytlový kraft', bulk: 1.38, grammages: [70, 80, 90, 100, 110, 120], defaultG: 80, defaultWidth: 480, defaultCore: 76, defaultWall: 8, defaultLenKm: 10.0 }
+    ]
+  },
+  {
     manufacturer: 'Mondi',
     grades: [
       { id: 'mondi-maestro', name: 'Maestro Print / Preprint (ofset)', category: 'Ofset', bulk: 1.25, grammages: [70, 80, 90, 100, 120, 150], defaultG: 80, defaultWidth: 420, defaultCore: 76, defaultWall: 8, defaultLenKm: 11.5 },
@@ -75,6 +109,7 @@ export const BUILTIN_CATALOG = [
 ];
 
 export const FACTORY_REELS = [
+  // NCR
   { cat: 'ncr', mfg: 'Giro (Giroform / Mitsubishi)', gradeId: 'giro-classic-cb', label: 'Giroform Classic CB 52', g: 52, t: 69, core: 76, wall: 8, lenKm: 11.5, diaMm: 1009, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 240 },
   { cat: 'ncr', mfg: 'Giro (Giroform / Mitsubishi)', gradeId: 'giro-classic-cfb', label: 'Giroform Classic CFB 51 / 53', g: 53, t: 70, core: 76, wall: 8, lenKm: 11.5, diaMm: 1017, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 240 },
   { cat: 'ncr', mfg: 'Giro (Giroform / Mitsubishi)', gradeId: 'giro-classic-cf', label: 'Giroform Classic CF 53', g: 53, t: 63, core: 76, wall: 8, lenKm: 11.5, diaMm: 965, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 240 },
@@ -85,12 +120,25 @@ export const FACTORY_REELS = [
   { cat: 'ncr', mfg: 'Reacto (Koehler)', gradeId: 'reacto-cfb', label: 'Reacto CFB 53 / 60', g: 53, t: 68, core: 76, wall: 8, lenKm: 11.5, diaMm: 1002, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 240 },
   { cat: 'ncr', mfg: 'Reacto (Koehler)', gradeId: 'reacto-cf', label: 'Reacto CF 57 / 60', g: 57, t: 68, core: 76, wall: 8, lenKm: 11.5, diaMm: 1002, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 240 },
   { cat: 'ncr', mfg: 'Reacto (Koehler)', gradeId: 'reacto-laser', label: 'Reacto Laser CB/CF 80', g: 80, t: 98, core: 76, wall: 8, lenKm: 7.0, diaMm: 939, widths: '240, 330, 420, 480 mm', loadMode: 'length', defaultW: 240 },
-  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 70 (tabelační)', g: 70, t: 91, core: 76, wall: 8, lenKm: 11.5, diaMm: 1158, widths: '240, 340, 375, 420, 480 mm', loadMode: 'length', defaultW: 480 },
-  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 80 (tiskopisy)', g: 80, t: 104, core: 76, wall: 8, lenKm: 11.5, diaMm: 1238, widths: '220, 240, 340, 420, 480 mm', loadMode: 'length', defaultW: 420 },
-  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 80 (Ø 1050)', g: 80, t: 104, core: 76, wall: 8, lenKm: 8.264, diaMm: 1050, widths: '220, 240, 340, 420, 480 mm', loadMode: 'dim', defaultW: 420 },
+  // Preprint / Tabelační
+  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 70 (tabelační)', g: 70, t: 91, core: 76, wall: 8, lenKm: 11.5, diaMm: 1158, widths: '240, 330, 375, 420, 480 mm', loadMode: 'length', defaultW: 480 },
+  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 80 (tiskopisy)', g: 80, t: 104, core: 76, wall: 8, lenKm: 11.5, diaMm: 1238, widths: '220, 240, 330, 420, 480 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 80 (Ø 1050)', g: 80, t: 104, core: 76, wall: 8, lenKm: 8.264, diaMm: 1050, widths: '220, 240, 330, 420, 480 mm', loadMode: 'dim', defaultW: 420 },
   { cat: 'preprint', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-preprint', label: 'Amber Preprint 90 (Ø 1050)', g: 90, t: 117, core: 76, wall: 8, lenKm: 7.259, diaMm: 1050, widths: '240, 340, 440, 480 mm', loadMode: 'dim', defaultW: 240 },
-  { cat: 'offset', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-graphic', label: 'Amber Graphic 70 (11,5 km)', g: 70, t: 89, core: 76, wall: 8, lenKm: 11.5, diaMm: 1145, widths: '240, 315, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 },
-  { cat: 'offset', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-graphic', label: 'Amber Graphic 80 (Ø 1200)', g: 80, t: 99, core: 76, wall: 8, lenKm: 11.5, diaMm: 1208, widths: '315, 420, 480, 500 mm', loadMode: 'length', defaultW: 480 },
-  { cat: 'offset', mfg: 'Burgo', gradeId: 'burgo-offset', label: 'Burgo Offset 80 (11,5 km)', g: 80, t: 101, core: 76, wall: 8, lenKm: 11.5, diaMm: 1220, widths: '240, 340, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 },
-  { cat: 'offset', mfg: 'Mondi', gradeId: 'mondi-maestro', label: 'Mondi Maestro Print 80 (11,5 km)', g: 80, t: 100, core: 76, wall: 8, lenKm: 11.5, diaMm: 1214, widths: '240, 375, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 }
+  // Offset
+  { cat: 'offset', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-graphic', label: 'Amber Graphic 70 (11,5 km)', g: 70, t: 89, core: 76, wall: 8, lenKm: 11.5, diaMm: 1145, widths: '240, 315, 330, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'offset', mfg: 'Amber (Arctic Paper)', gradeId: 'amber-graphic', label: 'Amber Graphic 80 (Ø 1200)', g: 80, t: 99, core: 76, wall: 8, lenKm: 11.5, diaMm: 1208, widths: '315, 330, 420, 480, 500 mm', loadMode: 'length', defaultW: 480 },
+  { cat: 'offset', mfg: 'Burgo', gradeId: 'burgo-offset', label: 'Burgo Offset 80 (11,5 km)', g: 80, t: 101, core: 76, wall: 8, lenKm: 11.5, diaMm: 1220, widths: '240, 330, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'offset', mfg: 'Mondi', gradeId: 'mondi-maestro', label: 'Mondi Maestro Print 80 (11,5 km)', g: 80, t: 100, core: 76, wall: 8, lenKm: 11.5, diaMm: 1214, widths: '240, 330, 375, 420, 480, 500 mm', loadMode: 'length', defaultW: 420 },
+  // Termo & Kotoučky
+  { cat: 'thermo', mfg: 'Termopapíry (Koehler / Mitsubishi / Jujo / Hansol)', gradeId: 'thermo-std-48', label: 'Termopapír 48 g (pokladní kotoučky)', g: 48, t: 52, core: 76, wall: 8, lenKm: 14.0, diaMm: 968, widths: '320, 400, 456, 480 mm', loadMode: 'length', defaultW: 480 },
+  { cat: 'thermo', mfg: 'Termopapíry (Koehler / Mitsubishi / Jujo / Hansol)', gradeId: 'thermo-std-55', label: 'Termopapír 55 g (standard BPA-free)', g: 55, t: 60, core: 76, wall: 8, lenKm: 11.5, diaMm: 942, widths: '320, 400, 456, 480 mm', loadMode: 'length', defaultW: 480 },
+  { cat: 'thermo', mfg: 'Termopapíry (Koehler / Mitsubishi / Jujo / Hansol)', gradeId: 'thermo-top', label: 'Termopapír Top-Coated 75 g (váhy/etikety)', g: 75, t: 79, core: 76, wall: 8, lenKm: 11.5, diaMm: 1080, widths: '330, 420, 480 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'thermo', mfg: 'Papíry na kotoučky (Pokladní & Registrační)', gradeId: 'pos-offset', label: 'Kotoučkový ofset 60 g (mateřská role)', g: 60, t: 75, core: 76, wall: 8, lenKm: 11.5, diaMm: 1052, widths: '380, 456, 480 mm', loadMode: 'length', defaultW: 480 },
+  // Nepromastitelné & Kraft na sáčky
+  { cat: 'packaging', mfg: 'Nepromastitelné (KRPA / Metsä / Ahlstrom)', gradeId: 'gp-natural', label: 'Nepromastitelný 40 g (KIT 4–7, gastro)', g: 40, t: 45, core: 76, wall: 8, lenKm: 14.0, diaMm: 900, widths: '330, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'packaging', mfg: 'Nepromastitelné (KRPA / Metsä / Ahlstrom)', gradeId: 'gp-baking', label: 'Pečicí papír silikonovaný 41 g', g: 41, t: 44, core: 76, wall: 8, lenKm: 14.0, diaMm: 890, widths: '380, 420, 450, 500 mm', loadMode: 'length', defaultW: 420 },
+  { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-brown-mg', label: 'Kraft hnědý MG 40 / 50 g (sáčky)', g: 50, t: 65, core: 76, wall: 8, lenKm: 11.5, diaMm: 980, widths: '330, 420, 450, 480, 500 mm', loadMode: 'length', defaultW: 450 },
+  { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-white-mg', label: 'Kraft bílý bělený MG 50 g (sáčky)', g: 50, t: 63, core: 76, wall: 8, lenKm: 11.5, diaMm: 965, widths: '330, 420, 450, 480, 500 mm', loadMode: 'length', defaultW: 450 },
+  { cat: 'packaging', mfg: 'Kraft na sáčky (Mondi Štětí / Billerud / Heinzel)', gradeId: 'kraft-brown-mg', label: 'Kraft hnědý MG 70 g (pevné sáčky)', g: 70, t: 91, core: 76, wall: 8, lenKm: 11.5, diaMm: 1158, widths: '420, 450, 480, 500 mm', loadMode: 'length', defaultW: 480 }
 ];
