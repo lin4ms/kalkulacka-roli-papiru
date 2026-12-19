@@ -51,14 +51,35 @@
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
   <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
 
+    <!-- New Version Update Notification Banner -->
+    <div id="updateBanner" role="status" class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--primary)] bg-[var(--card)] shadow-sm text-xs sm:text-sm">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)] shrink-0"></span>
+        <span id="updateBannerText" class="text-[var(--foreground)] font-medium">Je dostupná nová verze aplikace.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnReloadApp" type="button"
+          class="px-3 py-1 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          Aktualizovat nyní
+        </button>
+        <button id="btnDismissUpdate" type="button" aria-label="Zavřít"
+          class="px-1.5 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          ✕
+        </button>
+      </div>
+    </div>
+
     <!-- Header -->
     <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--border)]">
       <div>
-        <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
-          Kalkulačka rolí papíru
-        </h1>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+            Kalkulačka rolí papíru
+          </h1>
+          <span id="appVersionBadge" class="hidden text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]"></span>
+        </div>
         <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
-          Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační a ofset)
+          Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační, ofset, termo, nepromastitelné a kraft)
         </p>
       </div>
       <div class="flex items-center gap-2 self-start sm:self-auto">

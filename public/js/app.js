@@ -1066,3 +1066,64 @@ import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
         try { localStorage.setItem(THEME_KEY, next); } catch {}
       });
     }
+
+    // === Automatic New Version Check ===
+    const updateBanner = document.getElementById('updateBanner');
+    const updateBannerText = document.getElementById('updateBannerText');
+    const btnReloadApp = document.getElementById('btnReloadApp');
+    const btnDismissUpdate = document.getElementById('btnDismissUpdate');
+    const appVersionBadge = document.getElementById('appVersionBadge');
+
+    let loadedVersion = null;
+    let dismissedVersion = null;
+
+    async function fetchRemoteVersion() {
+      try {
+        const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      }
+    }
+
+    async function checkForUpdate() {
+      const info = await fetchRemoteVersion();
+      if (!info || !info.version) return;
+
+      if (!loadedVersion) {
+        loadedVersion = info.version;
+        if (appVersionBadge) {
+          appVersionBadge.textContent = `v ${info.version}`;
+          appVersionBadge.title = info.message ? `${info.message} (${info.builtAt || ''})` : info.version;
+          appVersionBadge.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (info.version !== loadedVersion && info.version !== dismissedVersion && updateBanner) {
+        const note = info.message ? ` (${info.message})` : '';
+        updateBannerText.textContent = `Je dostupná nová verze aplikace${note}.`;
+        updateBanner.classList.remove('hidden');
+      }
+    }
+
+    if (btnReloadApp) {
+      btnReloadApp.addEventListener('click', () => {
+        window.location.reload();
+      });
+    }
+    if (btnDismissUpdate) {
+      btnDismissUpdate.addEventListener('click', async () => {
+        const info = await fetchRemoteVersion();
+        if (info && info.version) dismissedVersion = info.version;
+        if (updateBanner) updateBanner.classList.add('hidden');
+      });
+    }
+
+    checkForUpdate();
+    setInterval(checkForUpdate, 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
+    window.addEventListener('focus', checkForUpdate);

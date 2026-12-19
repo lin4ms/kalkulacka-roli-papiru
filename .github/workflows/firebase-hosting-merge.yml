@@ -13,6 +13,21 @@ jobs:
       - name: Stažení repozitáře
         uses: actions/checkout@v4
 
+      - name: Vygenerování version.json pro upozornění na novou verzi
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          node -e '
+            const fs = require("fs");
+            const data = {
+              version: process.argv[1],
+              message: process.argv[2],
+              builtAt: process.argv[3]
+            };
+            fs.writeFileSync("public/version.json", JSON.stringify(data, null, 2) + "\n");
+          ' "$SHORT_SHA" "$COMMIT_MSG" "$BUILT_AT"
+
       - name: Nasazení na Firebase Hosting (.web.app)
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
