@@ -139,6 +139,7 @@ import {
       tabJob: document.getElementById('tab-job'),
       tabCatalog: document.getElementById('tab-catalog'),
       tabLog: document.getElementById('tab-log'),
+      tabGuide: document.getElementById('tab-guide'),
 
       btnHeaderRecord: document.getElementById('btnHeaderRecord'),
       headerRecDot: document.getElementById('headerRecDot'),
@@ -291,6 +292,7 @@ import {
       el.tabJob.classList.toggle('hidden', tab !== 'job');
       el.tabCatalog.classList.toggle('hidden', tab !== 'catalog');
       el.tabLog.classList.toggle('hidden', tab !== 'log');
+      el.tabGuide.classList.toggle('hidden', tab !== 'guide');
       if (tab === 'job') calculateJob();
       if (tab === 'log') renderLogTable();
     }
