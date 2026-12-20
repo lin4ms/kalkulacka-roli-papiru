@@ -292,7 +292,7 @@ import {
       if (tab === 'calc' || tab === 'job') lastCalcSource = tab;
       document.querySelectorAll('.app-tab').forEach(btn => {
         const active = btn.dataset.tab === tab;
-        btn.className = `app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer ${
+        btn.className = `app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer ${
           active
             ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm'
             : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'

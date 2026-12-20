@@ -118,25 +118,25 @@
     </header>
 
     <!-- Top-Level App Navigation Tabs -->
-    <nav aria-label="Hlavní záložky" class="flex overflow-x-auto gap-1.5 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+    <nav aria-label="Hlavní záložky" class="flex flex-wrap gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]">
       <button data-tab="calc" type="button"
-        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
-        1. Přepočet role (kg &amp; km)
+        class="app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        1. Přepočet role<span class="hidden md:inline"> (kg &amp; km)</span>
       </button>
       <button data-tab="job" type="button"
-        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
-        2. Počet rolí pro zakázku
+        class="app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        2. Zakázka<span class="hidden md:inline"> (počet rolí)</span>
       </button>
       <button data-tab="catalog" type="button"
-        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
-        3. Katalog rolí (do 500 mm)
+        class="app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        3. Katalog<span class="hidden md:inline"> rolí (do 500 mm)</span>
       </button>
       <button data-tab="log" type="button"
-        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
-        4. Záznam &amp; Export <span id="tabLogCount" class="ml-1 font-mono text-xs opacity-80">(0)</span>
+        class="app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        4. Záznam &amp; Export <span id="tabLogCount" class="ml-0.5 font-mono text-xs opacity-80">(0)</span>
       </button>
       <button data-tab="guide" type="button"
-        class="app-tab flex-1 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+        class="app-tab flex-auto sm:flex-1 whitespace-nowrap px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
         5. Návod
       </button>
     </nav>
@@ -1150,22 +1150,32 @@
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
             <div class="font-semibold text-[var(--foreground)]">Krok 1: Spustit záznam</div>
             <p class="text-[var(--muted-foreground)]">
-              Klikněte v horní liště na <strong>Spustit záznam</strong> (nebo v záložce 4 na <strong>● Spustit záznam od teď</strong>). Tím se označí počáteční čas relace a červená tečka začne blikat.
+              Klikněte v horní liště na <strong>Spustit záznam</strong> (nebo v záložce <strong>4. Záznam &amp; Export</strong> na <strong>● Spustit záznam od teď</strong>). Tím se označí počáteční čas relace a červená tečka začne blikat.
             </p>
           </div>
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
-            <div class="font-semibold text-[var(--foreground)]">Krok 2: Spočítat a potvrdit roli</div>
+            <div class="font-semibold text-[var(--foreground)]">Krok 2: Vybrat papír a potvrdit roli</div>
             <p class="text-[var(--muted-foreground)]">
-              V záložce <strong>1. Přepočet role</strong> (nebo <strong>2. Počet rolí pro zakázku</strong>) nastavte papír, šířku a průměr/návin. Výsledek uložte tlačítkem <strong>✓ Potvrdit do záznamu</strong>. Máte-li 3 stejné role, klikněte 3×.
+              V záložce <strong>1. Přepočet role</strong> si vyfiltrujte účel (<em>Tiskopisy / Kotoučky / Sáčky</em>) nebo napište název do vyhledávání. Zadejte průměr či návin a uložte tlačítkem <strong>✓ Potvrdit do záznamu</strong> (na mobilu přímo ve spodní liště <strong>✓ Uložit roli</strong>). Máte-li 3 stejné role, klikněte 3×.
             </p>
           </div>
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
             <div class="font-semibold text-[var(--foreground)]">Krok 3: Ukončit záznam (konečný bod)</div>
             <p class="text-[var(--muted-foreground)]">
-              Po zadání všech rolí klikněte na <strong>Ukončit záznam</strong> v horní liště nebo v záložce 4. Relace se uzavře, filtr <em>Od – Do</em> se automaticky nastaví na tuto relaci a přejdete rovnou k exportu.
+              Po zadání všech rolí klikněte na <strong>Ukončit záznam</strong> v horní liště nebo v záložce 4. Relace se uzavře, filtr <em>Od – Do</em> se automaticky nastaví na tuto relaci a přejdete rovnou k sumarizaci a exportu.
             </p>
           </div>
         </div>
+      </section>
+
+      <!-- Mobile Inventory Mode -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-2.5 text-xs">
+        <h3 class="text-sm font-semibold text-[var(--foreground)]">Inventura na telefonu (rychlé ovládání jednou rukou)</h3>
+        <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
+          <li><strong>Spodní přilepená lišta:</strong> Na telefonu je dole trvale vidět aktuální výsledek (<code>kg · km</code>) a velké tlačítko <strong>✓ Uložit roli</strong> — po zadání průměru nemusíte scrollovat dolů.</li>
+          <li><strong>Rychlé hledání papíru:</strong> Nad výběrem výrobce stačí napsat pár písmen (např. <code>supreme</code>, <code>amber</code>, <code>48</code>) nebo přepnout filtr <em>Tiskopisy / Kotoučky / Sáčky</em>.</li>
+          <li><strong>Záložka 4. Záznam &amp; Export:</strong> Je vždy viditelná přímo v horní navigaci; nahoře najdete tabulku rolí a Export CSV, nastavení záloh je až pod ní.</li>
+        </ul>
       </section>
 
       <!-- Summarization, Filtering & CSV Export -->
@@ -1196,18 +1206,18 @@
         <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Zálohování po každé potvrzené roli</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
-            <div class="font-semibold text-[var(--foreground)]">Cloudová záloha (Google / Firebase)</div>
+            <div class="font-semibold text-[var(--foreground)]">Cloudová záloha (Google / Firebase — ideální pro telefon)</div>
             <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
               <li>Klikněte na <strong>Cloud záloha</strong> v horní liště (nebo v záložce 4) a přihlaste se svým Google účtem.</li>
               <li>Každá potvrzená role i vlastní papír se okamžitě uloží pod váš účet do cloudu.</li>
-              <li>Když otevřete aplikaci na jiném počítači nebo mobilu a přihlásíte se stejným účtem, záznamy se automaticky sesynchronizují.</li>
+              <li>Když otevřete aplikaci na jiném počítači nebo telefonu a přihlásíte se stejným účtem, záznamy se automaticky sesynchronizují.</li>
             </ul>
           </div>
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
             <div class="font-semibold text-[var(--foreground)]">Automatická záloha do souboru na počítači</div>
             <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
-              <li>V záložce 4 klikněte na <strong>Vybrat soubor pro auto-zálohu</strong> a zvolte umístění (<code>.json</code> pro plnou obnovu nebo <code>.csv</code> pro Excel).</li>
-              <li>Po každém potvrzení role se soubor na disku automaticky přepíše bez dalšího dotazování.</li>
+              <li>V záložce 4 rozbalte <strong>Záloha do souboru na počítači &amp; Obnova</strong>, klikněte na <strong>Vybrat soubor pro auto-zálohu</strong> a zvolte umístění (<code>.json</code> pro plnou obnovu nebo <code>.csv</code> pro Excel).</li>
+              <li>Po každém potvrzení role se soubor na disku počítače automaticky přepíše bez dalšího dotazování.</li>
               <li>Po novém otevření prohlížeče stačí jedním kliknutím na <strong>Obnovit zápis do souboru</strong> povolit pokračování. Kdykoli můžete data obnovit přes <strong>Obnovit ze zálohy</strong>.</li>
             </ul>
           </div>
@@ -1219,7 +1229,7 @@
         <h3 class="text-sm font-semibold text-[var(--foreground)]">Užitečné tipy</h3>
         <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
           <li><strong>+ Vlastní papír:</strong> Chybí-li v katalogu specifický papír, přidejte si ho tlačítkem v horní liště — zadáte gramáž a tloušťku a aplikace sama spočítá volumen.</li>
-          <li><strong>Srovnání rolí:</strong> V záložce 1 můžete tlačítkem <strong>+ Přidat do srovnání</strong> porovnat více rolí vedle sebe, aniž byste je museli hned potvrzovat do hlavního záznamu.</li>
+          <li><strong>Srovnání rolí:</strong> V záložce 1 můžete v rozbalovacím panelu tlačítkem <strong>+ Přidat do srovnání</strong> porovnat více rolí vedle sebe, aniž byste je museli hned potvrzovat do hlavního záznamu.</li>
           <li><strong>Nová verze:</strong> Když přibudou noví výrobci nebo funkce, zobrazí se nahoře lišta s tlačítkem <strong>Aktualizovat nyní</strong>.</li>
         </ul>
       </section>
