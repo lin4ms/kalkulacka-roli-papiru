@@ -348,30 +348,30 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Dutinka</span>
                 <span id="effectiveCoreBadge" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">
-                  Vnější Ø dutinky: 92 mm
+                  Vnější Ø dutinky: 84 mm
                 </span>
               </div>
 
               <div class="grid grid-cols-2 gap-3">
                 <label class="block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Průměr dutinky (mm)</span>
-                  <input id="coreDiaInput" type="number" inputmode="decimal" step="1" min="0" max="1000" value="76"
+                  <input id="coreDiaInput" type="number" inputmode="decimal" step="1" min="0" max="1000" value="70"
                     class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
                 <label class="block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Síla stěny dutinky (mm)</span>
-                  <input id="coreWallInput" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="8"
+                  <input id="coreWallInput" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="7"
                     class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
               </div>
 
               <!-- Core Presets -->
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-core="76" data-wall="8" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
-                  76 mm (3") + 8 stěna
-                </button>
                 <button type="button" data-core="70" data-wall="7" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
-                  70 mm + 7 stěna
+                  70 mm + 7 stěna (Tiskopisy)
+                </button>
+                <button type="button" data-core="76" data-wall="8" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
+                  76 mm + 8 stěna (Sáčky / Kotoučky)
                 </button>
                 <button type="button" data-core="76" data-wall="0" class="core-chip px-2 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">
                   76 mm vnější

@@ -2530,8 +2530,8 @@ import {
       el.dimUnitSelect.value = 'mm';
       setDimType('diameter');
       el.outerDimInput.value = 1000;
-      el.coreDiaInput.value = 76;
-      el.coreWallInput.value = 8;
+      el.coreDiaInput.value = 70;
+      el.coreWallInput.value = 7;
       el.widthUnitSelect.value = 'mm';
       prevWidthUnit = 'mm';
       el.widthInput.step = '5';
