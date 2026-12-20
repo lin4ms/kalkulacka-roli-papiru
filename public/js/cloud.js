@@ -12,6 +12,7 @@ import {
 import {
   getFirestore,
   collection,
+  collectionGroup,
   doc,
   setDoc,
   deleteDoc,
@@ -19,6 +20,8 @@ import {
   getDoc,
   writeBatch
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+
+const ADMIN_EMAIL = 'lin4ms@gmail.com';
 
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyDgnsbgD0fSH82kAYchv3RR1FnEsIEPF6g',
@@ -42,6 +45,15 @@ getRedirectResult(auth).catch((err) => {
 
 export function getCloudUser() {
   return currentUser;
+}
+
+export function isCloudAdmin() {
+  return Boolean(
+    currentUser
+    && currentUser.email
+    && currentUser.email.toLowerCase() === ADMIN_EMAIL
+    && currentUser.emailVerified
+  );
 }
 
 export function onCloudAuthChange(cb) {
@@ -80,10 +92,20 @@ function sanitizeForFirestore(obj) {
   return out;
 }
 
+function withOwnerMetadata(entry) {
+  if (!currentUser) return entry;
+  return {
+    ...entry,
+    ownerUid: entry.ownerUid || currentUser.uid,
+    ownerEmail: entry.ownerEmail || currentUser.email || '',
+    ownerName: entry.ownerName || currentUser.displayName || ''
+  };
+}
+
 export async function saveLogEntryToCloud(entry) {
   if (!currentUser || !entry || !entry.id) return false;
   const ref = doc(db, 'users', currentUser.uid, 'logs', String(entry.id));
-  await setDoc(ref, sanitizeForFirestore(entry));
+  await setDoc(ref, sanitizeForFirestore(withOwnerMetadata(entry)));
   return true;
 }
 
@@ -105,6 +127,21 @@ export async function deleteLogEntriesFromCloud(entryIds) {
   return true;
 }
 
+export async function deleteCloudEntriesByOwners(items) {
+  if (!currentUser || !Array.isArray(items) || items.length === 0) return false;
+  const CHUNK = 400;
+  for (let i = 0; i < items.length; i += CHUNK) {
+    const slice = items.slice(i, i + CHUNK);
+    const batch = writeBatch(db);
+    for (const item of slice) {
+      const uid = item.ownerUid || currentUser.uid;
+      batch.delete(doc(db, 'users', uid, 'logs', String(item.id)));
+    }
+    await batch.commit();
+  }
+  return true;
+}
+
 export async function saveMetaToCloud({ recordSession, customPapers }) {
   if (!currentUser) return false;
   const ref = doc(db, 'users', currentUser.uid, 'meta', 'state');
@@ -120,13 +157,21 @@ export async function syncWithCloud(localLogs, localCustomPapers, localSession) 
   if (!currentUser) return null;
   const uid = currentUser.uid;
 
-  // 1. Pull all cloud logs
+  // 0. Register/update user profile so admin can see account email/name
+  await setDoc(doc(db, 'users', uid), {
+    uid,
+    email: currentUser.email || '',
+    displayName: currentUser.displayName || '',
+    lastSeenAt: new Date().toISOString()
+  }, { merge: true });
+
+  // 1. Pull all cloud logs for current user
   const snap = await getDocs(collection(db, 'users', uid, 'logs'));
   const cloudMap = new Map();
   snap.forEach((docSnap) => {
     const data = docSnap.data();
     if (data && data.id && data.timestamp) {
-      cloudMap.set(String(data.id), data);
+      cloudMap.set(String(data.id), withOwnerMetadata(data));
     }
   });
 
@@ -136,8 +181,9 @@ export async function syncWithCloud(localLogs, localCustomPapers, localSession) 
     if (!item || !item.id || !item.timestamp) continue;
     const key = String(item.id);
     if (!cloudMap.has(key)) {
-      toUpload.push(item);
-      cloudMap.set(key, item);
+      const enriched = withOwnerMetadata(item);
+      toUpload.push(enriched);
+      cloudMap.set(key, enriched);
     }
   }
 
@@ -186,5 +232,49 @@ export async function syncWithCloud(localLogs, localCustomPapers, localSession) 
     mergedSession,
     uploadedCount: toUpload.length,
     downloadedCount: snap.size
+  };
+}
+
+export async function fetchAllAccountsLogs() {
+  if (!isCloudAdmin()) return null;
+
+  const userProfiles = new Map();
+  try {
+    const usersSnap = await getDocs(collection(db, 'users'));
+    usersSnap.forEach((docSnap) => {
+      const d = docSnap.data();
+      if (d) {
+        userProfiles.set(docSnap.id, {
+          uid: docSnap.id,
+          email: d.email || '',
+          displayName: d.displayName || ''
+        });
+      }
+    });
+  } catch (err) {
+    console.warn('Users list fetch warning:', err);
+  }
+
+  const logsSnap = await getDocs(collectionGroup(db, 'logs'));
+  const allLogs = [];
+  logsSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    if (!data || !data.id || !data.timestamp) return;
+    const ownerUid = data.ownerUid || docSnap.ref.parent.parent?.id || 'unknown';
+    const profile = userProfiles.get(ownerUid);
+    const ownerEmail = data.ownerEmail || profile?.email || ownerUid;
+    const ownerName = data.ownerName || profile?.displayName || '';
+    allLogs.push({
+      ...data,
+      ownerUid,
+      ownerEmail,
+      ownerName
+    });
+  });
+
+  allLogs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  return {
+    allLogs,
+    accounts: Array.from(userProfiles.values())
   };
 }

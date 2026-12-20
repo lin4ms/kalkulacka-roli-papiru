@@ -6,6 +6,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'lin4ms@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
     function isValidLogEntry(data) {
       return data.id is string
         && data.id.size() > 0 && data.id.size() <= 100
@@ -18,14 +24,24 @@ service cloud.firestore {
         && data.width is number && data.width > 0 && data.width <= 20000;
     }
 
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId);
+    }
+
     match /users/{userId}/logs/{entryId} {
-      allow read: if isOwner(userId);
+      allow read: if isOwner(userId) || isAdmin();
       allow create, update: if isOwner(userId) && isValidLogEntry(request.resource.data);
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     match /users/{userId}/meta/{docId} {
-      allow read, write: if isOwner(userId);
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId);
+    }
+
+    match /{path=**}/logs/{entryId} {
+      allow read: if isAdmin();
     }
 
     match /{document=**} {

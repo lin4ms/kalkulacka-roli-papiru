@@ -1,13 +1,16 @@
 import { BUILTIN_CATALOG, FACTORY_REELS } from './catalog.js?v=2';
 import {
   getCloudUser,
+  isCloudAdmin,
   onCloudAuthChange,
   signInCloud,
   signOutCloud,
   saveLogEntryToCloud,
   deleteLogEntriesFromCloud,
+  deleteCloudEntriesByOwners,
   saveMetaToCloud,
-  syncWithCloud
+  syncWithCloud,
+  fetchAllAccountsLogs
 } from './cloud.js?v=2';
 
     const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
@@ -154,6 +157,8 @@ import {
       logFromInput: document.getElementById('logFromInput'),
       logToInput: document.getElementById('logToInput'),
       logTypeFilter: document.getElementById('logTypeFilter'),
+      logAccountFilterWrap: document.getElementById('logAccountFilterWrap'),
+      logAccountFilter: document.getElementById('logAccountFilter'),
       btnFilterSession: document.getElementById('btnFilterSession'),
       btnFilterToday: document.getElementById('btnFilterToday'),
       btnFilterAll: document.getElementById('btnFilterAll'),
@@ -1184,12 +1189,59 @@ import {
       return ms;
     }
 
+    let adminAllLogs = [];
+    let adminAccounts = [];
+
+    function populateAccountFilter() {
+      if (!el.logAccountFilterWrap || !el.logAccountFilter) return;
+      const admin = isCloudAdmin();
+      el.logAccountFilterWrap.classList.toggle('hidden', !admin);
+      if (!admin) return;
+      const prev = el.logAccountFilter.value || '__all__';
+      el.logAccountFilter.innerHTML = `
+        <option value="__all__">Všechny účty (rozděleno)</option>
+        <option value="__mine__">Jen můj účet</option>
+      `;
+      for (const acc of adminAccounts) {
+        const opt = document.createElement('option');
+        opt.value = acc.uid;
+        opt.textContent = acc.email || acc.displayName || acc.uid;
+        el.logAccountFilter.appendChild(opt);
+      }
+      const valid = Array.from(el.logAccountFilter.options).some(o => o.value === prev);
+      el.logAccountFilter.value = valid ? prev : '__all__';
+    }
+
+    function isAdminMultiView() {
+      return isCloudAdmin() && el.logAccountFilter && el.logAccountFilter.value !== '__mine__';
+    }
+
+    function isSplitByAccount() {
+      return isCloudAdmin() && el.logAccountFilter && el.logAccountFilter.value === '__all__';
+    }
+
+    function getActiveLogSource() {
+      if (isAdminMultiView()) {
+        return adminAllLogs.length > 0 ? adminAllLogs : queryLog;
+      }
+      return queryLog;
+    }
+
+    function formatOwnerLabel(item) {
+      return item.ownerEmail || item.ownerName || item.ownerUid || 'Lokální';
+    }
+
     function getFilteredLogs() {
       const fromMs = parseFilterTimestamp(el.logFromInput.value, false);
       const toMs = parseFilterTimestamp(el.logToInput.value, true);
       const typeFilter = el.logTypeFilter.value;
+      const accountFilter = isCloudAdmin() && el.logAccountFilter ? el.logAccountFilter.value : '__mine__';
+      const source = getActiveLogSource();
 
-      return queryLog.filter(entry => {
+      return source.filter(entry => {
+        if (accountFilter !== '__all__' && accountFilter !== '__mine__') {
+          if ((entry.ownerUid || '') !== accountFilter) return false;
+        }
         if (typeFilter !== 'all' && entry.type !== typeFilter) return false;
         const ts = new Date(entry.timestamp).getTime();
         if (fromMs !== null && ts < fromMs) return false;
@@ -1210,7 +1262,7 @@ import {
 
     function updateRecordingUi() {
       if (el.tabLogCount) {
-        el.tabLogCount.textContent = `(${queryLog.length})`;
+        el.tabLogCount.textContent = `(${getActiveLogSource().length})`;
       }
 
       const sessionCount = getSessionCount();
@@ -1275,16 +1327,21 @@ import {
       setTab('log');
     }
 
-    function summarizeLogs(entries) {
+    function summarizeLogs(entries, splitByAccount = false) {
       const map = new Map();
       for (const item of entries) {
         const gKey = Math.round((Number(item.grammage) || 0) * 10) / 10;
         const wKey = Math.round((Number(item.width) || 0) * 10) / 10;
-        const key = `${item.manufacturer}||${item.gradeName}||${gKey}||${wKey}`;
+        const ownerKey = splitByAccount ? (item.ownerUid || item.ownerEmail || 'local') : '';
+        const key = splitByAccount
+          ? `${ownerKey}||${item.manufacturer}||${item.gradeName}||${gKey}||${wKey}`
+          : `${item.manufacturer}||${item.gradeName}||${gKey}||${wKey}`;
 
         if (!map.has(key)) {
           map.set(key, {
             key,
+            ownerUid: item.ownerUid || null,
+            ownerEmail: formatOwnerLabel(item),
             manufacturer: item.manufacturer,
             gradeName: item.gradeName,
             grammage: gKey,
@@ -1299,7 +1356,8 @@ import {
             totalExactRolls: 0,
             firstTs: item.timestamp,
             lastTs: item.timestamp,
-            entryIds: []
+            entryIds: [],
+            entryItems: []
           });
         }
         const grp = map.get(key);
@@ -1317,10 +1375,12 @@ import {
         if (item.timestamp < grp.firstTs) grp.firstTs = item.timestamp;
         if (item.timestamp > grp.lastTs) grp.lastTs = item.timestamp;
         grp.entryIds.push(item.id);
+        grp.entryItems.push({ id: item.id, ownerUid: item.ownerUid || null });
       }
 
       return Array.from(map.values()).sort((a, b) =>
-        a.manufacturer.localeCompare(b.manufacturer, 'cs')
+        (splitByAccount ? a.ownerEmail.localeCompare(b.ownerEmail, 'cs') : 0)
+        || a.manufacturer.localeCompare(b.manufacturer, 'cs')
         || a.gradeName.localeCompare(b.gradeName, 'cs')
         || (a.grammage - b.grammage)
         || (a.width - b.width)
@@ -1330,15 +1390,18 @@ import {
     function renderLogTable() {
       const filtered = getFilteredLogs();
       const isGrouped = Boolean(el.logGroupToggle && el.logGroupToggle.checked);
-      const groups = isGrouped ? summarizeLogs(filtered) : [];
+      const splitByAccount = isSplitByAccount();
+      const showAccountCol = isAdminMultiView();
+      const groups = isGrouped ? summarizeLogs(filtered, splitByAccount) : [];
+      const activeTotal = getActiveLogSource().length;
 
       if (isGrouped) {
         el.logFilteredSummary.textContent = filtered.length > 0
           ? `Souhrn: ${groups.length} položek (sečteno z ${filtered.length} dotazů)`
-          : `Souhrn: 0 položek (z ${queryLog.length} celkem)`;
+          : `Souhrn: 0 položek (z ${activeTotal} celkem)`;
         el.btnExportLogCsv.textContent = `Export CSV souhrn (${groups.length})`;
       } else {
-        el.logFilteredSummary.textContent = `Zobrazeno ${filtered.length} z ${queryLog.length} záznamů`;
+        el.logFilteredSummary.textContent = `Zobrazeno ${filtered.length} z ${activeTotal} záznamů`;
         el.btnExportLogCsv.textContent = `Export CSV (${filtered.length})`;
       }
 
@@ -1349,7 +1412,8 @@ import {
       if (isGrouped) {
         el.logTableHead.innerHTML = `
           <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-            <th class="py-2 pr-2 font-medium">Výrobce &amp; papír</th>
+            ${showAccountCol ? '<th class="py-2 pr-2 font-medium">Účet</th>' : ''}
+            <th class="py-2 ${showAccountCol ? 'px-2' : 'pr-2'} font-medium">Výrobce &amp; papír</th>
             <th class="py-2 px-2 font-medium text-right">Gramáž</th>
             <th class="py-2 px-2 font-medium text-right">Šířka role</th>
             <th class="py-2 px-2 font-medium text-right">Počet</th>
@@ -1362,7 +1426,8 @@ import {
       } else {
         el.logTableHead.innerHTML = `
           <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-            <th class="py-2 pr-2 font-medium whitespace-nowrap">Datum a čas</th>
+            ${showAccountCol ? '<th class="py-2 pr-2 font-medium">Účet</th>' : ''}
+            <th class="py-2 ${showAccountCol ? 'px-2' : 'pr-2'} font-medium whitespace-nowrap">Datum a čas</th>
             <th class="py-2 px-2 font-medium">Typ</th>
             <th class="py-2 px-2 font-medium">Výrobce &amp; papír</th>
             <th class="py-2 px-2 font-medium">Parametry</th>
@@ -1377,7 +1442,7 @@ import {
       el.logTableBody.innerHTML = '';
       if (filtered.length === 0) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td colspan="8" class="py-6 text-center text-xs text-[var(--muted-foreground)]">V zadaném časovém rozmezí nejsou žádné záznamy. Proveďte výpočet v záložce 1 nebo 2, nebo upravte filtr data.</td>`;
+        tr.innerHTML = `<td colspan="${showAccountCol ? 9 : 8}" class="py-6 text-center text-xs text-[var(--muted-foreground)]">V zadaném časovém rozmezí nejsou žádné záznamy. Proveďte výpočet v záložce 1 nebo 2, nebo upravte filtr data.</td>`;
         el.logTableBody.appendChild(tr);
         el.logTableFoot.classList.add('hidden');
         return;
@@ -1408,7 +1473,8 @@ import {
           const tr = document.createElement('tr');
           tr.className = 'hover:bg-[var(--background)] transition';
           tr.innerHTML = `
-            <td class="py-2 pr-2">
+            ${showAccountCol ? `<td class="py-2 pr-2 text-xs font-medium text-[var(--primary)] whitespace-nowrap">${escapeHtml(grp.ownerEmail)}</td>` : ''}
+            <td class="py-2 ${showAccountCol ? 'px-2' : 'pr-2'}">
               <div class="font-medium text-[var(--foreground)]">${escapeHtml(grp.manufacturer)}</div>
               <div class="text-[var(--muted-foreground)]">${escapeHtml(grp.gradeName)}</div>
             </td>
@@ -1434,8 +1500,13 @@ import {
             if (!grp) return;
             const idSet = new Set(grp.entryIds);
             queryLog = queryLog.filter(entry => !idSet.has(entry.id));
+            adminAllLogs = adminAllLogs.filter(entry => !idSet.has(entry.id));
             saveLogStorage();
-            removeEntriesFromCloud(grp.entryIds);
+            if (isAdminMultiView()) {
+              deleteCloudEntriesByOwners(grp.entryItems).catch(err => console.error('Admin cloud delete error:', err));
+            } else {
+              removeEntriesFromCloud(grp.entryIds);
+            }
             updateRecordingUi();
             renderLogTable();
           });
@@ -1466,7 +1537,8 @@ import {
             : '<span class="text-[var(--muted-foreground)]">—</span>';
 
           tr.innerHTML = `
-            <td class="py-2 pr-2 font-mono tabular-nums whitespace-nowrap text-[var(--muted-foreground)]">${escapeHtml(formatDateTimeCs(item.timestamp))}</td>
+            ${showAccountCol ? `<td class="py-2 pr-2 text-xs font-medium text-[var(--primary)] whitespace-nowrap">${escapeHtml(formatOwnerLabel(item))}</td>` : ''}
+            <td class="py-2 ${showAccountCol ? 'px-2' : 'pr-2'} font-mono tabular-nums whitespace-nowrap text-[var(--muted-foreground)]">${escapeHtml(formatDateTimeCs(item.timestamp))}</td>
             <td class="py-2 px-2 whitespace-nowrap">${typeBadge}</td>
             <td class="py-2 px-2">
               <div class="font-medium text-[var(--foreground)]">${escapeHtml(item.manufacturer)}</div>
@@ -1486,9 +1558,16 @@ import {
         el.logTableBody.querySelectorAll('[data-remove-log]').forEach(btn => {
           btn.addEventListener('click', () => {
             const id = btn.dataset.removeLog;
+            const removedItem = filtered.find(e => e.id === id);
             queryLog = queryLog.filter(entry => entry.id !== id);
+            adminAllLogs = adminAllLogs.filter(entry => entry.id !== id);
             saveLogStorage();
-            removeEntriesFromCloud([id]);
+            if (isAdminMultiView() && removedItem) {
+              deleteCloudEntriesByOwners([{ id: removedItem.id, ownerUid: removedItem.ownerUid || null }])
+                .catch(err => console.error('Admin cloud delete error:', err));
+            } else {
+              removeEntriesFromCloud([id]);
+            }
             updateRecordingUi();
             renderLogTable();
           });
@@ -1505,7 +1584,7 @@ import {
 
       el.logTableFoot.innerHTML = `
         <tr>
-          <td colspan="4" class="py-2.5 pr-2 text-[var(--foreground)]">${escapeHtml(footLabel)}</td>
+          <td colspan="${showAccountCol ? 5 : 4}" class="py-2.5 pr-2 text-[var(--foreground)]">${escapeHtml(footLabel)}</td>
           <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--primary)]">${fmtNum(grandKm, 3)} km</td>
           <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--foreground)]">${fmtNum(grandKg, 1)} kg</td>
           <td class="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--primary)]">${escapeHtml(footRoles)}</td>
@@ -1519,6 +1598,8 @@ import {
       if (filtered.length === 0) return;
 
       const isGrouped = Boolean(el.logGroupToggle && el.logGroupToggle.checked);
+      const splitByAccount = isSplitByAccount();
+      const showAccountCol = isAdminMultiView();
       const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
@@ -1527,8 +1608,9 @@ import {
       let filename;
 
       if (isGrouped) {
-        const groups = summarizeLogs(filtered);
+        const groups = summarizeLogs(filtered, splitByAccount);
         header = [
+          ...(showAccountCol ? ['Ucet'] : []),
           'Vyrobce',
           'Papir',
           'Gramaz_gm2',
@@ -1545,6 +1627,7 @@ import {
           'Do_casu'
         ];
         rows = groups.map(g => [
+          ...(showAccountCol ? [csvEscape(g.ownerEmail)] : []),
           csvEscape(g.manufacturer),
           csvEscape(g.gradeName),
           g.grammage,
@@ -1563,6 +1646,7 @@ import {
         filename = `kalkulacka_roli_souhrn_${stamp}.csv`;
       } else {
         header = [
+          ...(showAccountCol ? ['Ucet'] : []),
           'Datum_Cas',
           'Typ',
           'Vyrobce',
@@ -1581,6 +1665,7 @@ import {
           'Pocet_roli_presne'
         ];
         rows = filtered.map(i => [
+          ...(showAccountCol ? [csvEscape(formatOwnerLabel(i))] : []),
           csvEscape(formatDateTimeCs(i.timestamp)),
           csvEscape(i.type === 'job' ? 'Zakázka' : 'Přepočet role'),
           csvEscape(i.manufacturer),
@@ -2002,9 +2087,29 @@ import {
     }
 
     async function pushEntryToCloud(entry) {
-      if (!getCloudUser()) return;
+      const user = getCloudUser();
+      if (!user) return;
       try {
         await saveLogEntryToCloud(entry);
+        if (isCloudAdmin()) {
+          const enriched = {
+            ...entry,
+            ownerUid: user.uid,
+            ownerEmail: user.email || '',
+            ownerName: user.displayName || ''
+          };
+          const idx = adminAllLogs.findIndex(e => e.id === entry.id);
+          if (idx >= 0) adminAllLogs[idx] = enriched;
+          else adminAllLogs.push(enriched);
+          if (!adminAccounts.some(a => a.uid === user.uid)) {
+            adminAccounts.push({ uid: user.uid, email: user.email || '', displayName: user.displayName || '' });
+            populateAccountFilter();
+          }
+          if (isAdminMultiView()) {
+            updateRecordingUi();
+            renderLogTable();
+          }
+        }
         lastCloudSyncAt = new Date().toISOString();
         updateCloudUi();
       } catch (err) {
@@ -2059,12 +2164,29 @@ import {
         }
 
         saveLogStorage(true);
+
+        if (isCloudAdmin()) {
+          const adminRes = await fetchAllAccountsLogs();
+          if (adminRes) {
+            adminAllLogs = adminRes.allLogs;
+            adminAccounts = adminRes.accounts;
+          }
+        } else {
+          adminAllLogs = [];
+          adminAccounts = [];
+        }
+        populateAccountFilter();
+
         updateRecordingUi();
         renderLogTable();
         lastCloudSyncAt = new Date().toISOString();
         const user = getCloudUser();
         const label = user ? (user.email || user.displayName || 'Google') : '';
-        updateCloudUi(`✓ Synchronizováno (${label}) · celkem ${queryLog.length} záznamů (${formatDateTimeCs(lastCloudSyncAt)})`);
+        if (isCloudAdmin() && adminAllLogs.length > 0) {
+          updateCloudUi(`✓ Synchronizováno (${label}) · ${adminAllLogs.length} záznamů ze ${adminAccounts.length} účtů (${formatDateTimeCs(lastCloudSyncAt)})`);
+        } else {
+          updateCloudUi(`✓ Synchronizováno (${label}) · celkem ${queryLog.length} záznamů (${formatDateTimeCs(lastCloudSyncAt)})`);
+        }
       } catch (err) {
         console.error('Cloud sync error:', err);
         updateCloudUi('Chyba synchronizace s cloudem — zkuste znovu.', true);
@@ -2094,13 +2216,21 @@ import {
           authPromptHandled = true;
           hideAuthPromptModal();
           try { localStorage.removeItem(STORAGE_SKIP_AUTH_KEY); } catch {}
+          populateAccountFilter();
           runCloudSync();
-        } else if (!authPromptHandled) {
-          authPromptHandled = true;
-          let skipped = false;
-          try { skipped = localStorage.getItem(STORAGE_SKIP_AUTH_KEY) === '1'; } catch {}
-          if (!skipped) {
-            showAuthPromptModal();
+        } else {
+          adminAllLogs = [];
+          adminAccounts = [];
+          populateAccountFilter();
+          updateRecordingUi();
+          renderLogTable();
+          if (!authPromptHandled) {
+            authPromptHandled = true;
+            let skipped = false;
+            try { skipped = localStorage.getItem(STORAGE_SKIP_AUTH_KEY) === '1'; } catch {}
+            if (!skipped) {
+              showAuthPromptModal();
+            }
           }
         }
       });
@@ -2479,6 +2609,12 @@ import {
       ctrl.addEventListener('input', renderLogTable);
       ctrl.addEventListener('change', renderLogTable);
     });
+    if (el.logAccountFilter) {
+      el.logAccountFilter.addEventListener('change', () => {
+        updateRecordingUi();
+        renderLogTable();
+      });
+    }
 
     el.btnFilterSession.addEventListener('click', () => {
       if (!recordSession.start) return;
@@ -2499,6 +2635,10 @@ import {
       el.logFromInput.value = '';
       el.logToInput.value = '';
       el.logTypeFilter.value = 'all';
+      if (isCloudAdmin() && el.logAccountFilter) {
+        el.logAccountFilter.value = '__all__';
+      }
+      updateRecordingUi();
       renderLogTable();
     });
 
