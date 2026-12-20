@@ -184,6 +184,16 @@ import {
       btnCloudSignOut: document.getElementById('btnCloudSignOut'),
       cloudStatusText: document.getElementById('cloudStatusText'),
 
+      paperCatFilter: document.getElementById('paperCatFilter'),
+      paperSearchInput: document.getElementById('paperSearchInput'),
+      paperSearchResults: document.getElementById('paperSearchResults'),
+      svgDetails: document.getElementById('svgDetails'),
+
+      mobileActionBar: document.getElementById('mobileActionBar'),
+      mobileBarPrimary: document.getElementById('mobileBarPrimary'),
+      mobileBarSecondary: document.getElementById('mobileBarSecondary'),
+      btnMobileConfirm: document.getElementById('btnMobileConfirm'),
+
       manufacturerSelect: document.getElementById('manufacturerSelect'),
       gradeSelect: document.getElementById('gradeSelect'),
       gradeCategoryLabel: document.getElementById('gradeCategoryLabel'),
@@ -295,11 +305,98 @@ import {
       el.tabGuide.classList.toggle('hidden', tab !== 'guide');
       if (tab === 'job') calculateJob();
       if (tab === 'log') renderLogTable();
+      updateMobileBar();
+    }
+
+    // === Paper Category Filter, Quick Search & Sticky Mobile Bar ===
+    let paperCategory = 'all'; // 'all' | 'forms' | 'rolls' | 'bags'
+
+    function normalizeSearchText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function matchesPaperCategory(grade, cat) {
+      if (cat === 'all') return true;
+      const c = normalizeSearchText(grade.category || '');
+      const n = normalizeSearchText(grade.name || '');
+      if (cat === 'forms') {
+        return c.includes('tiskopis') || c.includes('preprint') || c.includes('ofset') || c.includes('objem') || c.includes('ncr') || c.includes('lwc') || c.includes('natiran') || c.includes('hlazen') || c.includes('vlastni');
+      }
+      if (cat === 'rolls') {
+        return c.includes('kotouck') || c.includes('termo') || n.includes('kotouck') || c.includes('vlastni');
+      }
+      if (cat === 'bags') {
+        return c.includes('sack') || c.includes('pecic') || c.includes('gastro') || c.includes('kraft') || c.includes('barier') || c.includes('laminac') || c.includes('glassine') || c.includes('nepromast') || c.includes('vlastni');
+      }
+      return true;
+    }
+
+    function getFilteredCatalogForTab1() {
+      const full = getFullCatalog();
+      if (paperCategory === 'all') return full;
+      const filtered = [];
+      for (const group of full) {
+        const grades = group.grades.filter(g => matchesPaperCategory(g, paperCategory));
+        if (grades.length > 0) {
+          filtered.push({ manufacturer: group.manufacturer, grades });
+        }
+      }
+      return filtered.length > 0 ? filtered : full;
+    }
+
+    function setPaperCategory(cat) {
+      paperCategory = cat;
+      document.querySelectorAll('.paper-cat-btn').forEach(btn => {
+        const active = btn.dataset.pcat === cat;
+        btn.className = `paper-cat-btn px-2.5 py-1 text-xs rounded-md border cursor-pointer transition ${
+          active
+            ? 'font-semibold border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+            : 'font-medium border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)]'
+        }`;
+      });
+      populateManufacturers(el.manufacturerSelect.value);
+    }
+
+    function updateMobileBar() {
+      if (!el.mobileActionBar) return;
+      const show = activeTab === 'calc' || activeTab === 'job';
+      el.mobileActionBar.classList.toggle('hidden', !show);
+      if (!show) return;
+
+      const sessionCount = recordSession.active ? getSessionCount() : 0;
+      const countSuffix = recordSession.active ? ` (${sessionCount})` : '';
+
+      if (activeTab === 'job') {
+        if (lastJobResult) {
+          el.mobileBarPrimary.textContent = `${pluralRole(lastJobResult.wholeRolls)} · ${fmtNum(lastJobResult.totalKm, 2)} km`;
+          el.mobileBarSecondary.textContent = `${fmtNum(lastJobResult.totalKg, 0)} kg · ${lastJobResult.manufacturer}`;
+        } else {
+          el.mobileBarPrimary.textContent = 'Zadejte parametry zakázky';
+          el.mobileBarSecondary.textContent = 'Připraveno k uložení';
+        }
+        if (!el.btnMobileConfirm._flashing) {
+          el.btnMobileConfirm.textContent = `✓ Uložit zakázku${countSuffix}`;
+        }
+      } else {
+        if (lastResult) {
+          el.mobileBarPrimary.textContent = `${fmtNum(lastResult.M_kg, lastResult.M_kg >= 100 ? 1 : 2)} kg · ${fmtNum(lastResult.L_km, 3)} km`;
+          el.mobileBarSecondary.textContent = `${lastResult.gradeName} · Š ${fmtNum(lastResult.width, 0)} mm`;
+        } else {
+          el.mobileBarPrimary.textContent = 'Zadejte rozměr role';
+          el.mobileBarSecondary.textContent = 'Připraveno k uložení';
+        }
+        if (!el.btnMobileConfirm._flashing) {
+          el.btnMobileConfirm.textContent = `✓ Uložit roli${countSuffix}`;
+        }
+      }
     }
 
     // === Catalog Rendering ===
     function populateManufacturers(selectedMfg) {
-      const catalog = getFullCatalog();
+      const catalog = getFilteredCatalogForTab1();
       el.manufacturerSelect.innerHTML = '';
       for (const group of catalog) {
         const opt = document.createElement('option');
@@ -314,7 +411,7 @@ import {
     }
 
     function populateGrades(selectedGradeId, skipApply = false) {
-      const catalog = getFullCatalog();
+      const catalog = getFilteredCatalogForTab1();
       const group = catalog.find(g => g.manufacturer === el.manufacturerSelect.value) || catalog[0];
       el.gradeSelect.innerHTML = '';
       for (const grade of group.grades) {
@@ -546,6 +643,7 @@ import {
       };
 
       renderSvg(D_mm, dOut, coreIn, width);
+      updateMobileBar();
     }
 
     // === Independent Paper Selector for Tab 2 (Job) ===
@@ -738,6 +836,7 @@ import {
         exactRolls,
         wholeRollsTotalKg
       };
+      updateMobileBar();
     }
 
     // === Live SVG Roll Cross-Section ===
@@ -1142,6 +1241,7 @@ import {
 
       el.logSessionStartText.textContent = formatDateTimeCs(recordSession.start);
       el.logSessionEndText.textContent = recordSession.active ? 'Probíhá…' : formatDateTimeCs(recordSession.end);
+      updateMobileBar();
     }
 
     function startRecording() {
@@ -2149,12 +2249,15 @@ import {
 
     function flashConfirmButton(btn, originalText) {
       const hasBackup = Boolean(getCloudUser() || (backupFileHandle && backupPermissionGranted));
+      btn._flashing = true;
       btn.textContent = hasBackup
         ? '✓ Uloženo & zálohováno'
         : '✓ Uloženo do záznamu';
       clearTimeout(btn._flashTimer);
       btn._flashTimer = setTimeout(() => {
+        btn._flashing = false;
         btn.textContent = originalText;
+        updateMobileBar();
       }, 1200);
     }
 
@@ -2172,6 +2275,84 @@ import {
       btnConfirmJobLog.addEventListener('click', () => {
         if (recordLogEntry('job', true)) {
           flashConfirmButton(btnConfirmJobLog, '✓ Potvrdit zakázku do záznamu');
+        }
+      });
+    }
+
+    if (el.btnMobileConfirm) {
+      el.btnMobileConfirm.addEventListener('click', () => {
+        const kind = activeTab === 'job' ? 'job' : 'calc';
+        if (recordLogEntry(kind, true)) {
+          flashConfirmButton(el.btnMobileConfirm, kind === 'job' ? '✓ Uložit zakázku' : '✓ Uložit roli');
+        }
+      });
+    }
+
+    // Paper Category Filter & Quick Search Listeners
+    document.querySelectorAll('.paper-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => setPaperCategory(btn.dataset.pcat));
+    });
+
+    if (el.paperSearchInput && el.paperSearchResults) {
+      const hideSearchResults = () => {
+        el.paperSearchResults.classList.add('hidden');
+        el.paperSearchResults.innerHTML = '';
+      };
+
+      const renderSearchResults = (query) => {
+        const q = normalizeSearchText(query).trim();
+        if (!q) {
+          hideSearchResults();
+          return;
+        }
+        const terms = q.split(/\s+/).filter(Boolean);
+        const matches = [];
+        const full = getFullCatalog();
+        for (const group of full) {
+          for (const grade of group.grades) {
+            const hay = normalizeSearchText(`${group.manufacturer} ${grade.name} ${grade.category || ''} ${(grade.grammages || []).join(' ')}`);
+            if (terms.every(t => hay.includes(t))) {
+              matches.push({ manufacturer: group.manufacturer, grade });
+            }
+          }
+        }
+
+        el.paperSearchResults.innerHTML = '';
+        if (matches.length === 0) {
+          el.paperSearchResults.innerHTML = '<div class="px-3 py-2.5 text-xs text-[var(--muted-foreground)]">Žádný papír neodpovídá hledání.</div>';
+          el.paperSearchResults.classList.remove('hidden');
+          return;
+        }
+
+        for (const item of matches.slice(0, 15)) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-3 py-2 hover:bg-[var(--secondary)] transition cursor-pointer flex flex-col gap-0.5';
+          btn.innerHTML = `
+            <div class="text-xs font-semibold text-[var(--foreground)]">${escapeHtml(item.grade.name)}</div>
+            <div class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(item.manufacturer)} · ${escapeHtml(item.grade.category || '')}</div>
+          `;
+          btn.addEventListener('click', () => {
+            if (paperCategory !== 'all' && !matchesPaperCategory(item.grade, paperCategory)) {
+              setPaperCategory('all');
+            }
+            el.manufacturerSelect.value = item.manufacturer;
+            populateGrades(item.grade.id, false);
+            el.paperSearchInput.value = '';
+            hideSearchResults();
+          });
+          el.paperSearchResults.appendChild(btn);
+        }
+        el.paperSearchResults.classList.remove('hidden');
+      };
+
+      el.paperSearchInput.addEventListener('input', () => renderSearchResults(el.paperSearchInput.value));
+      el.paperSearchInput.addEventListener('focus', () => {
+        if (el.paperSearchInput.value.trim()) renderSearchResults(el.paperSearchInput.value);
+      });
+      document.addEventListener('click', (e) => {
+        if (!el.paperSearchInput.contains(e.target) && !el.paperSearchResults.contains(e.target)) {
+          hideSearchResults();
         }
       });
     }
@@ -2393,10 +2574,14 @@ import {
       el.logFromInput.value = toDateTimeLocal(recordSession.start);
       el.logToInput.value = '';
     }
+    if (el.svgDetails && window.innerWidth < 1024) {
+      el.svgDetails.open = false;
+    }
     updateRecordingUi();
     renderLogTable();
     initAutoBackup();
     initCloudBackup();
+    updateMobileBar();
     isInitialized = true;
 
     // === Light / Dark Theme Toggle ===

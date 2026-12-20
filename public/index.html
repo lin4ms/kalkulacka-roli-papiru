@@ -46,10 +46,20 @@
     html.dark select, html.dark input {
       color-scheme: dark;
     }
+    @media (max-width: 1023px) {
+      input[type="number"], input[type="text"], input[type="search"], select {
+        font-size: 16px !important;
+      }
+      .dia-chip, .len-chip, .width-chip, .core-chip, .job-rw-chip, .job-rlen-chip, .fmt-chip, .paper-cat-btn {
+        min-height: 36px;
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+      }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 pt-3 pb-24 lg:py-6 space-y-3 sm:space-y-4">
 
     <!-- New Version Update Notification Banner -->
     <div id="updateBanner" role="status" class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--primary)] bg-[var(--card)] shadow-sm text-xs sm:text-sm">
@@ -70,37 +80,39 @@
     </div>
 
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--border)]">
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
-            Kalkulačka rolí papíru
-          </h1>
-          <span id="appVersionBadge" class="hidden text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]"></span>
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-[var(--border)]">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+              Kalkulačka rolí papíru
+            </h1>
+            <span id="appVersionBadge" class="hidden text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]"></span>
+          </div>
+          <p class="hidden sm:block text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+            Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační, ofset, termo, nepromastitelné a kraft)
+          </p>
         </div>
-        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
-          Přepočet kg &amp; km, plánování počtu rolí pro zakázky a přehled továrních standardů (tiskopisy do 500 mm, NCR, tabelační, ofset, termo, nepromastitelné a kraft)
-        </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <button id="btnHeaderRecord" type="button"
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
           <span id="headerRecDot" class="inline-block w-2 h-2 rounded-full bg-[var(--error)]"></span>
           <span id="headerRecLabel">Spustit záznam</span>
         </button>
         <button id="btnHeaderCloud" type="button" title="Cloudová záloha (Google / Firebase)"
-          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
           <span id="headerCloudDot" class="inline-block w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
           <span id="headerCloudLabel">Cloud záloha</span>
         </button>
-        <button id="btnToggleTheme" type="button" title="Přepnout světlý / tmavý režim" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">◐ Motiv</button>
+        <button id="btnToggleTheme" type="button" title="Přepnout světlý / tmavý režim" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">◐<span class="hidden sm:inline"> Motiv</span></button>
         <button id="btnOpenCustomModal" type="button"
-          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
-          + Vlastní papír
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+          + Vlastní<span class="hidden sm:inline"> papír</span>
         </button>
-        <button id="btnReset" type="button"
-          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
-          Obnovit výchozí
+        <button id="btnReset" type="button" title="Obnovit výchozí hodnoty"
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Reset
         </button>
       </div>
     </header>
@@ -157,12 +169,28 @@
         <div class="lg:col-span-6 space-y-4">
 
           <!-- Card 1: Manufacturer & Paper Grade -->
-          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-3.5">
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-sm font-semibold text-[var(--foreground)]">Výrobce a parametry papíru</h2>
               <span id="paperDensityBadge" class="text-xs font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)]">
                 0,77 g/cm³
               </span>
+            </div>
+
+            <!-- Category Filter & Quick Paper Search -->
+            <div class="space-y-2">
+              <div id="paperCatFilter" class="flex flex-wrap gap-1.5">
+                <button type="button" data-pcat="all" class="paper-cat-btn px-2.5 py-1 text-xs font-semibold rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">Vše</button>
+                <button type="button" data-pcat="forms" class="paper-cat-btn px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Tiskopisy</button>
+                <button type="button" data-pcat="rolls" class="paper-cat-btn px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Kotoučky</button>
+                <button type="button" data-pcat="bags" class="paper-cat-btn px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer transition">Sáčky</button>
+              </div>
+              <div class="relative">
+                <input id="paperSearchInput" type="search" autocomplete="off"
+                  placeholder="Rychle najít papír (např. supreme, amber, giro, 48)..."
+                  class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                <div id="paperSearchResults" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-lg divide-y divide-[var(--border)]"></div>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -191,22 +219,22 @@
             </div>
 
             <!-- Grammage / Thickness / Bulk Inputs -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Gramáž (g/m²)</span>
-                <input id="grammageInput" type="number" step="0.5" min="10" max="1500" value="80"
+                <input id="grammageInput" type="number" inputmode="decimal" step="0.5" min="10" max="1500" value="80"
                   class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
 
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Tloušťka (µm)</span>
-                <input id="thicknessInput" type="number" step="0.5" min="10" max="3000" value="104"
+                <input id="thicknessInput" type="number" inputmode="decimal" step="0.5" min="10" max="3000" value="104"
                   class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
 
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Volumen (cm³/g)</span>
-                <input id="bulkInput" type="number" step="0.01" min="0.4" max="4.0" value="1.30"
+                <input id="bulkInput" type="number" inputmode="decimal" step="0.01" min="0.4" max="4.0" value="1.30"
                   class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
             </div>
@@ -233,7 +261,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label class="sm:col-span-2 block space-y-1">
                   <span id="outerDimLabel" class="text-xs font-medium text-[var(--muted-foreground)]">Vnější průměr role (D)</span>
-                  <input id="outerDimInput" type="number" step="1" min="1" max="10000" value="1000"
+                  <input id="outerDimInput" type="number" inputmode="decimal" step="1" min="1" max="10000" value="1000"
                     class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
                 <label class="block space-y-1">
@@ -258,7 +286,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label class="sm:col-span-2 block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Požadovaná délka návinu</span>
-                  <input id="targetLengthInput" type="number" step="0.1" min="0.01" max="1000000" value="11.5"
+                  <input id="targetLengthInput" type="number" inputmode="decimal" step="0.1" min="0.01" max="1000000" value="11.5"
                     class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
                 <label class="block space-y-1">
@@ -283,7 +311,7 @@
             <div id="modeWeightPanel" class="hidden space-y-2">
               <label class="block space-y-1">
                 <span class="text-xs font-medium text-[var(--muted-foreground)]">Požadovaná čistá hmotnost papíru (kg)</span>
-                <input id="targetWeightInput" type="number" step="1" min="0.1" max="50000" value="250"
+                <input id="targetWeightInput" type="number" inputmode="decimal" step="1" min="0.1" max="50000" value="250"
                   class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               </label>
             </div>
@@ -293,7 +321,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label class="sm:col-span-2 block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Šířka role (Š) — tiskopisy do 500 mm</span>
-                  <input id="widthInput" type="number" step="5" min="0.01" max="10000" value="240"
+                  <input id="widthInput" type="number" inputmode="decimal" step="5" min="0.01" max="10000" value="240"
                     class="w-full px-3 py-2 text-base font-mono font-semibold tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
                 <label class="block space-y-1">
@@ -329,15 +357,15 @@
                 </span>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="grid grid-cols-2 gap-3">
                 <label class="block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Průměr dutinky (mm)</span>
-                  <input id="coreDiaInput" type="number" step="1" min="0" max="1000" value="76"
+                  <input id="coreDiaInput" type="number" inputmode="decimal" step="1" min="0" max="1000" value="76"
                     class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
                 <label class="block space-y-1">
                   <span class="text-xs font-medium text-[var(--muted-foreground)]">Síla stěny dutinky (mm)</span>
-                  <input id="coreWallInput" type="number" step="0.5" min="0" max="50" value="8"
+                  <input id="coreWallInput" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="8"
                     class="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 </label>
               </div>
@@ -367,12 +395,12 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
                 <label class="block space-y-1">
                   <span class="text-xs text-[var(--muted-foreground)]">Hmotnost dutinky (kg)</span>
-                  <input id="coreWeightInput" type="number" step="0.1" min="0" max="200" value="0"
+                  <input id="coreWeightInput" type="number" inputmode="decimal" step="0.1" min="0" max="200" value="0"
                     class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
                 </label>
                 <label class="block space-y-1">
                   <span class="text-xs text-[var(--muted-foreground)]">Korekce utažení návinu (%)</span>
-                  <input id="tightnessInput" type="number" step="0.5" min="80" max="120" value="100"
+                  <input id="tightnessInput" type="number" inputmode="decimal" step="0.5" min="80" max="120" value="100"
                     class="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
                 </label>
               </div>
@@ -381,7 +409,7 @@
         </div>
 
         <!-- Right Column: Results & Visual -->
-        <div class="lg:col-span-6 space-y-4">
+        <div class="lg:col-span-6 space-y-4 lg:sticky lg:top-4">
 
           <!-- Validation Warning -->
           <div id="errorBanner" class="hidden rounded-xl border border-[var(--error)] bg-[var(--card)] p-3 text-xs sm:text-sm text-[var(--error)] font-medium">
@@ -465,28 +493,31 @@
           </section>
 
           <!-- Interactive SVG Cross-Section -->
-          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Řez rolí (měřítko)</h3>
+          <details id="svgDetails" open class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+            <summary class="flex items-center justify-between cursor-pointer select-none">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Řez rolí (měřítko)</span>
               <span id="svgSummaryLabel" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
-            </div>
-            <div class="w-full flex justify-center overflow-x-auto">
+            </summary>
+            <div class="w-full flex justify-center overflow-x-auto pt-2">
               <svg id="rollSvg" viewBox="0 0 420 220" class="w-full max-w-[420px] h-auto" role="img" aria-label="Vizualizace řezu role papíru">
               </svg>
             </div>
-          </section>
+          </details>
 
         </div>
       </div>
 
       <!-- Comparison & Calculation History Table -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+      <details id="compareDetails" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <summary class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
           <div>
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">Srovnání rolí / Součet</h2>
-            <p class="text-xs text-[var(--muted-foreground)]">Přidejte různé gramáže, výrobce nebo průměry rolí pro porovnání a součet</p>
+            <span class="text-sm font-semibold text-[var(--foreground)]">Srovnání rolí / Součet</span>
+            <span class="text-xs text-[var(--muted-foreground)] ml-1.5">(rychlé porovnání mimo hlavní záznam)</span>
           </div>
-          <div class="flex items-center gap-2">
+          <span class="text-xs text-[var(--primary)] font-medium">Zobrazit / skrýt</span>
+        </summary>
+        <div class="space-y-3 pt-3">
+          <div class="flex flex-wrap items-center justify-end gap-2">
             <button id="btnExportCsv" type="button"
               class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
               Export CSV
@@ -496,7 +527,6 @@
               Vymazat seznam
             </button>
           </div>
-        </div>
 
         <div class="w-full overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
@@ -524,7 +554,8 @@
             </tfoot>
           </table>
         </div>
-      </section>
+        </div>
+      </details>
 
       <!-- Formulas Reference -->
       <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
@@ -721,7 +752,7 @@
           </div>
 
           <!-- Job Results -->
-          <div class="lg:col-span-5 space-y-3">
+          <div class="lg:col-span-5 space-y-3 lg:sticky lg:top-4">
             <div id="jobWarnBanner" class="hidden rounded-lg border border-[var(--warning)] bg-[var(--background)] p-2.5 text-xs text-[var(--warning)] font-medium">
             </div>
 
@@ -912,83 +943,8 @@
         </div>
       </section>
 
-      <!-- Cloud Backup (Firebase Auth + Firestore) -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div>
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">Cloudová záloha (Firebase)</h2>
-            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-              Přihlaste se přes Google účet — každá potvrzená role i vlastní papír se automaticky zálohuje do cloudu a synchronizuje mezi zařízeními.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button id="btnCloudSignIn" type="button"
-              class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-              Přihlásit se přes Google
-            </button>
-            <button id="btnCloudSyncNow" type="button"
-              class="hidden px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
-              Synchronizovat nyní
-            </button>
-            <button id="btnCloudSignOut" type="button"
-              class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
-              Odhlásit
-            </button>
-          </div>
-        </div>
-        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <span id="cloudStatusText" class="text-[var(--muted-foreground)]">
-            Nepřihlášeno — pro automatickou zálohu do cloudu se přihlaste Google účtem.
-          </span>
-        </div>
-      </section>
-
-      <!-- Automatic Local File Backup & Restore -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div>
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">Automatická záloha do souboru na počítači</h2>
-            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-              Zvolte jednou soubor (<code>.json</code> pro plnou obnovu nebo <code>.csv</code> pro Excel) — po každé potvrzené roli se do něj záloha automaticky uloží.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button id="btnPickBackupFile" type="button"
-              class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-              Vybrat soubor pro auto-zálohu
-            </button>
-            <button id="btnReconnectBackup" type="button"
-              class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--background)] text-[var(--primary)] hover:bg-[var(--secondary)] transition cursor-pointer">
-              Obnovit zápis do souboru
-            </button>
-            <button id="btnDisconnectBackup" type="button"
-              class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
-              Odpojit
-            </button>
-            <button id="btnDownloadBackupJson" type="button"
-              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
-              Stáhnout zálohu (JSON)
-            </button>
-            <button id="btnRestoreBackup" type="button"
-              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
-              Obnovit ze zálohy
-            </button>
-            <input id="restoreBackupInput" type="file" accept=".json,application/json" class="hidden" />
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
-          <span id="backupStatusText" class="text-[var(--muted-foreground)]">
-            Auto-záloha do souboru není nastavena (záznamy jsou uloženy v prohlížeči).
-          </span>
-          <label id="backupFallbackWrap" class="hidden inline-flex items-center gap-1.5 text-[var(--foreground)] cursor-pointer select-none">
-            <input id="backupAutoDownloadToggle" type="checkbox" class="accent-[var(--primary)]" />
-            Automaticky stáhnout zálohu po každém potvrzení
-          </label>
-        </div>
-      </section>
-
       <!-- Date Range Filter & Export -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-5 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <label class="block space-y-1">
             <span class="text-xs font-medium text-[var(--muted-foreground)]">Od data a času</span>
@@ -1017,7 +973,7 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
-          <div class="flex flex-wrap items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button id="btnSaveCurrentCalc" type="button"
               class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">
               + Zaznamenat aktuální výpočet
@@ -1063,6 +1019,82 @@
           </table>
         </div>
       </section>
+
+      <!-- Cloud Backup (Firebase Auth + Firestore) -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Cloudová záloha (Firebase)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Přihlaste se přes Google účet — každá potvrzená role i vlastní papír se automaticky zálohuje do cloudu a synchronizuje mezi telefonem a PC.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btnCloudSignIn" type="button"
+              class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              Přihlásit se přes Google
+            </button>
+            <button id="btnCloudSyncNow" type="button"
+              class="hidden px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Synchronizovat nyní
+            </button>
+            <button id="btnCloudSignOut" type="button"
+              class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              Odhlásit
+            </button>
+          </div>
+        </div>
+        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <span id="cloudStatusText" class="text-[var(--muted-foreground)]">
+            Nepřihlášeno — pro automatickou zálohu do cloudu se přihlaste Google účtem.
+          </span>
+        </div>
+      </section>
+
+      <!-- Automatic Local File Backup & Restore (Collapsible) -->
+      <details id="localBackupDetails" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-5">
+        <summary class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
+          <div>
+            <span class="text-sm font-semibold text-[var(--foreground)]">Záloha do souboru na počítači &amp; Obnova</span>
+            <span class="text-xs text-[var(--muted-foreground)] ml-1.5">(pro PC nebo ruční stažení JSON)</span>
+          </div>
+          <span class="text-xs text-[var(--primary)] font-medium">Rozbalit</span>
+        </summary>
+        <div class="space-y-3 pt-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnPickBackupFile" type="button"
+              class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              Vybrat soubor pro auto-zálohu
+            </button>
+            <button id="btnReconnectBackup" type="button"
+              class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--background)] text-[var(--primary)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              Obnovit zápis do souboru
+            </button>
+            <button id="btnDisconnectBackup" type="button"
+              class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              Odpojit
+            </button>
+            <button id="btnDownloadBackupJson" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Stáhnout zálohu (JSON)
+            </button>
+            <button id="btnRestoreBackup" type="button"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+              Obnovit ze zálohy
+            </button>
+            <input id="restoreBackupInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+            <span id="backupStatusText" class="text-[var(--muted-foreground)]">
+              Auto-záloha do souboru není nastavena (záznamy jsou uloženy v prohlížeči).
+            </span>
+            <label id="backupFallbackWrap" class="hidden inline-flex items-center gap-1.5 text-[var(--foreground)] cursor-pointer select-none">
+              <input id="backupAutoDownloadToggle" type="checkbox" class="accent-[var(--primary)]" />
+              Automaticky stáhnout zálohu po každém potvrzení
+            </label>
+          </div>
+        </div>
+      </details>
     </div>
 
     <!-- ===================================================================== -->
@@ -1239,6 +1271,20 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Sticky Mobile Bottom Action Bar (Inventory Mode) -->
+  <div id="mobileActionBar" class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur px-3 py-2.5 shadow-lg">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div id="mobileBarPrimary" class="text-sm font-bold font-mono tabular-nums text-[var(--foreground)] truncate">0,0 kg · 0,000 km</div>
+        <div id="mobileBarSecondary" class="text-[11px] text-[var(--muted-foreground)] truncate">Připraveno k uložení</div>
+      </div>
+      <button id="btnMobileConfirm" type="button"
+        class="shrink-0 min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-[0.98] transition cursor-pointer shadow-sm">
+        ✓ Uložit roli
+      </button>
     </div>
   </div>
 
