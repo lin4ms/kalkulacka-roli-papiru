@@ -966,6 +966,8 @@ import {
     }
 
     function recordLogEntry(kind, force = false) {
+      if (kind === 'job' && !lastJobResult) calculateJob();
+      if (kind === 'calc' && !lastResult) calculate();
       const source = kind === 'job' ? lastJobResult : lastResult;
       if (!source) return false;
 
@@ -978,10 +980,11 @@ import {
       if (kind === 'calc') lastLoggedCalcSig = sig;
       else lastLoggedJobSig = sig;
 
+      const nowIso = new Date().toISOString();
       const entry = kind === 'calc'
         ? {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            timestamp: new Date().toISOString(),
+            timestamp: nowIso,
             type: 'calc',
             manufacturer: source.manufacturer,
             gradeName: source.gradeName,
@@ -995,7 +998,7 @@ import {
           }
         : {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            timestamp: new Date().toISOString(),
+            timestamp: nowIso,
             type: 'job',
             manufacturer: source.manufacturer,
             gradeName: source.gradeName,
@@ -1019,10 +1022,24 @@ import {
       if (queryLog.length > MAX_LOG_ENTRIES) {
         queryLog = queryLog.slice(queryLog.length - MAX_LOG_ENTRIES);
       }
+
+      // If not in an active session, ensure a stale date filter doesn't hide the newly saved roll
+      if (!recordSession.active) {
+        const entryMs = new Date(nowIso).getTime();
+        const toMs = parseFilterTimestamp(el.logToInput.value, true);
+        if (toMs !== null && toMs < entryMs) {
+          el.logToInput.value = '';
+        }
+        const fromMs = parseFilterTimestamp(el.logFromInput.value, false);
+        if (fromMs !== null && fromMs > entryMs) {
+          el.logFromInput.value = '';
+        }
+      }
+
       saveLogStorage();
       pushEntryToCloud(entry);
       updateRecordingUi();
-      if (activeTab === 'log') renderLogTable();
+      renderLogTable();
       return true;
     }
 
@@ -1931,8 +1948,10 @@ import {
         }
         if (res.mergedSession && !recordSession.active && res.mergedSession.start) {
           recordSession = res.mergedSession;
-          el.logFromInput.value = toDateTimeLocal(recordSession.start);
-          el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
+          if (recordSession.active) {
+            el.logFromInput.value = toDateTimeLocal(recordSession.start);
+            el.logToInput.value = '';
+          }
         }
 
         saveLogStorage(true);
@@ -2370,9 +2389,9 @@ import {
     setTab('calc');
     renderCompareTable();
     renderFactoryCatalog();
-    if (recordSession.start) {
+    if (recordSession.active && recordSession.start) {
       el.logFromInput.value = toDateTimeLocal(recordSession.start);
-      el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
+      el.logToInput.value = '';
     }
     updateRecordingUi();
     renderLogTable();
