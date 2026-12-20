@@ -16,12 +16,10 @@ import {
     const STORAGE_CUSTOM_KEY = 'paper_roll_calc_custom_v1';
     const STORAGE_COMPARE_KEY = 'paper_roll_calc_compare_v1';
     const STORAGE_LOG_KEY = 'paper_roll_calc_log_v1';
-    const STORAGE_SESSION_KEY = 'paper_roll_calc_session_v1';
 
     let customPapers = [];
     let compareList = [];
     let queryLog = [];
-    let recordSession = { active: false, start: null, end: null };
     let activeTab = 'calc'; // 'calc' | 'job' | 'catalog' | 'log'
     let lastCalcSource = 'calc'; // 'calc' | 'job'
     let currentMode = 'dim'; // 'dim' | 'length' | 'weight'
@@ -94,16 +92,6 @@ import {
         const q = JSON.parse(localStorage.getItem(STORAGE_LOG_KEY) || '[]');
         if (Array.isArray(q)) queryLog = q;
       } catch {}
-      try {
-        const s = JSON.parse(localStorage.getItem(STORAGE_SESSION_KEY) || 'null');
-        if (s && typeof s === 'object') {
-          recordSession = {
-            active: Boolean(s.active),
-            start: s.start || null,
-            end: s.end || null
-          };
-        }
-      } catch {}
     }
 
     function saveStorage() {
@@ -116,7 +104,6 @@ import {
     function saveLogStorage(triggerBackup = true) {
       try {
         localStorage.setItem(STORAGE_LOG_KEY, JSON.stringify(queryLog));
-        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(recordSession));
       } catch {}
       if (triggerBackup && isInitialized) {
         writeAutoBackup('auto');
@@ -144,22 +131,13 @@ import {
       tabLog: document.getElementById('tab-log'),
       tabGuide: document.getElementById('tab-guide'),
 
-      btnHeaderRecord: document.getElementById('btnHeaderRecord'),
-      headerRecDot: document.getElementById('headerRecDot'),
-      headerRecLabel: document.getElementById('headerRecLabel'),
       tabLogCount: document.getElementById('tabLogCount'),
 
-      btnStartRecord: document.getElementById('btnStartRecord'),
-      btnStopRecord: document.getElementById('btnStopRecord'),
-      logSessionStatus: document.getElementById('logSessionStatus'),
-      logSessionStartText: document.getElementById('logSessionStartText'),
-      logSessionEndText: document.getElementById('logSessionEndText'),
       logFromInput: document.getElementById('logFromInput'),
       logToInput: document.getElementById('logToInput'),
       logTypeFilter: document.getElementById('logTypeFilter'),
       logAccountFilterWrap: document.getElementById('logAccountFilterWrap'),
       logAccountFilter: document.getElementById('logAccountFilter'),
-      btnFilterSession: document.getElementById('btnFilterSession'),
       btnFilterToday: document.getElementById('btnFilterToday'),
       btnFilterAll: document.getElementById('btnFilterAll'),
       btnSaveCurrentCalc: document.getElementById('btnSaveCurrentCalc'),
@@ -375,9 +353,6 @@ import {
       el.mobileActionBar.classList.toggle('hidden', !show);
       if (!show) return;
 
-      const sessionCount = recordSession.active ? getSessionCount() : 0;
-      const countSuffix = recordSession.active ? ` (${sessionCount})` : '';
-
       if (activeTab === 'job') {
         if (lastJobResult) {
           el.mobileBarPrimary.textContent = `${pluralRole(lastJobResult.wholeRolls)} · ${fmtNum(lastJobResult.totalKm, 2)} km`;
@@ -387,7 +362,7 @@ import {
           el.mobileBarSecondary.textContent = 'Připraveno k uložení';
         }
         if (!el.btnMobileConfirm._flashing) {
-          el.btnMobileConfirm.textContent = `✓ Uložit zakázku${countSuffix}`;
+          el.btnMobileConfirm.textContent = '✓ Uložit zakázku';
         }
       } else {
         if (lastResult) {
@@ -398,7 +373,7 @@ import {
           el.mobileBarSecondary.textContent = 'Připraveno k uložení';
         }
         if (!el.btnMobileConfirm._flashing) {
-          el.btnMobileConfirm.textContent = `✓ Uložit roli${countSuffix}`;
+          el.btnMobileConfirm.textContent = '✓ Uložit roli';
         }
       }
     }
@@ -1131,17 +1106,15 @@ import {
         queryLog = queryLog.slice(queryLog.length - MAX_LOG_ENTRIES);
       }
 
-      // If not in an active session, ensure a stale date filter doesn't hide the newly saved roll
-      if (!recordSession.active) {
-        const entryMs = new Date(nowIso).getTime();
-        const toMs = parseFilterTimestamp(el.logToInput.value, true);
-        if (toMs !== null && toMs < entryMs) {
-          el.logToInput.value = '';
-        }
-        const fromMs = parseFilterTimestamp(el.logFromInput.value, false);
-        if (fromMs !== null && fromMs > entryMs) {
-          el.logFromInput.value = '';
-        }
+      // Ensure a stale date filter doesn't hide the newly saved roll
+      const entryMs = new Date(nowIso).getTime();
+      const toMs = parseFilterTimestamp(el.logToInput.value, true);
+      if (toMs !== null && toMs < entryMs) {
+        el.logToInput.value = '';
+      }
+      const fromMs = parseFilterTimestamp(el.logFromInput.value, false);
+      if (fromMs !== null && fromMs > entryMs) {
+        el.logFromInput.value = '';
       }
 
       saveLogStorage();
@@ -1149,35 +1122,6 @@ import {
       updateRecordingUi();
       renderLogTable();
       return true;
-    }
-
-    function scheduleAutoLog(kind) {
-      if (kind === 'calc') {
-        clearTimeout(autoLogCalcTimer);
-        autoLogCalcTimer = setTimeout(() => {
-          autoLogCalcTimer = null;
-          recordLogEntry('calc', false);
-        }, 1200);
-      } else {
-        clearTimeout(autoLogJobTimer);
-        autoLogJobTimer = setTimeout(() => {
-          autoLogJobTimer = null;
-          recordLogEntry('job', false);
-        }, 1200);
-      }
-    }
-
-    function flushPendingAutoLogs() {
-      if (autoLogCalcTimer) {
-        clearTimeout(autoLogCalcTimer);
-        autoLogCalcTimer = null;
-        recordLogEntry('calc', false);
-      }
-      if (autoLogJobTimer) {
-        clearTimeout(autoLogJobTimer);
-        autoLogJobTimer = null;
-        recordLogEntry('job', false);
-      }
     }
 
     function parseFilterTimestamp(val, isEnd = false) {
@@ -1250,81 +1194,11 @@ import {
       });
     }
 
-    function getSessionCount() {
-      if (!recordSession.start) return 0;
-      const startMs = new Date(recordSession.start).getTime();
-      const endMs = recordSession.end ? new Date(recordSession.end).getTime() : Infinity;
-      return queryLog.filter(e => {
-        const ts = new Date(e.timestamp).getTime();
-        return ts >= startMs && ts <= endMs;
-      }).length;
-    }
-
     function updateRecordingUi() {
       if (el.tabLogCount) {
         el.tabLogCount.textContent = `(${getActiveLogSource().length})`;
       }
-
-      const sessionCount = getSessionCount();
-      if (recordSession.active) {
-        el.btnHeaderRecord.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--error)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--error)] transition cursor-pointer flex items-center gap-1.5';
-        el.headerRecDot.className = 'inline-block w-2 h-2 rounded-full bg-[var(--error)] animate-pulse';
-        el.headerRecLabel.textContent = `Ukončit záznam (${sessionCount})`;
-
-        el.btnStartRecord.disabled = true;
-        el.btnStartRecord.classList.add('opacity-40', 'cursor-not-allowed');
-        el.btnStopRecord.disabled = false;
-
-        el.logSessionStatus.textContent = `Probíhá záznam (${sessionCount} dotazů v relaci)`;
-        el.logSessionStatus.className = 'font-semibold text-[var(--error)] mt-0.5';
-      } else {
-        el.btnHeaderRecord.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5';
-        el.headerRecDot.className = 'inline-block w-2 h-2 rounded-full bg-[var(--error)]';
-        el.headerRecLabel.textContent = 'Spustit záznam';
-
-        el.btnStartRecord.disabled = false;
-        el.btnStartRecord.classList.remove('opacity-40', 'cursor-not-allowed');
-        el.btnStopRecord.disabled = true;
-
-        if (recordSession.start && recordSession.end) {
-          el.logSessionStatus.textContent = `Dokončená relace (${sessionCount} dotazů) — připraveno k exportu`;
-          el.logSessionStatus.className = 'font-semibold text-[var(--primary)] mt-0.5';
-        } else {
-          el.logSessionStatus.textContent = 'Neaktivní (ukládají se jen potvrzené výpočty)';
-          el.logSessionStatus.className = 'font-semibold text-[var(--foreground)] mt-0.5';
-        }
-      }
-
-      el.logSessionStartText.textContent = formatDateTimeCs(recordSession.start);
-      el.logSessionEndText.textContent = recordSession.active ? 'Probíhá…' : formatDateTimeCs(recordSession.end);
       updateMobileBar();
-    }
-
-    function startRecording() {
-      const nowIso = new Date().toISOString();
-      recordSession = { active: true, start: nowIso, end: null };
-      lastLoggedCalcSig = '';
-      lastLoggedJobSig = '';
-      el.logFromInput.value = toDateTimeLocal(nowIso);
-      el.logToInput.value = '';
-      saveLogStorage();
-      pushMetaToCloud();
-      updateRecordingUi();
-      renderLogTable();
-    }
-
-    function stopRecording() {
-      if (!recordSession.active) return;
-      flushPendingAutoLogs();
-      const nowIso = new Date().toISOString();
-      recordSession.active = false;
-      recordSession.end = nowIso;
-      el.logFromInput.value = toDateTimeLocal(recordSession.start);
-      el.logToInput.value = toDateTimeLocal(nowIso);
-      saveLogStorage();
-      pushMetaToCloud();
-      updateRecordingUi();
-      setTab('log');
     }
 
     function summarizeLogs(entries, splitByAccount = false) {
@@ -1769,7 +1643,6 @@ import {
         version: 1,
         exportedAt: new Date().toISOString(),
         queryLog,
-        recordSession,
         customPapers,
         compareList
       }, null, 2);
@@ -2132,7 +2005,7 @@ import {
     async function pushMetaToCloud() {
       if (!getCloudUser()) return;
       try {
-        await saveMetaToCloud({ recordSession, customPapers });
+        await saveMetaToCloud({ customPapers });
         lastCloudSyncAt = new Date().toISOString();
         updateCloudUi();
       } catch (err) {
@@ -2145,7 +2018,7 @@ import {
       cloudSyncInProgress = true;
       updateCloudUi('Synchronizuji s cloudem…');
       try {
-        const res = await syncWithCloud(queryLog, customPapers, recordSession);
+        const res = await syncWithCloud(queryLog, customPapers, null);
         if (!res) return;
 
         queryLog = res.mergedLogs.slice(-MAX_LOG_ENTRIES);
@@ -2154,13 +2027,6 @@ import {
           saveStorage();
           populateManufacturers(el.manufacturerSelect.value);
           populateJobManufacturers(el.jobMfgSelect.value);
-        }
-        if (res.mergedSession && !recordSession.active && res.mergedSession.start) {
-          recordSession = res.mergedSession;
-          if (recordSession.active) {
-            el.logFromInput.value = toDateTimeLocal(recordSession.start);
-            el.logToInput.value = '';
-          }
         }
 
         saveLogStorage(true);
@@ -2594,16 +2460,9 @@ import {
       });
     }
 
-    // Query Log & Recording Session Listeners
+    // Query Log Listeners
     el.logFromInput.step = '1';
     el.logToInput.step = '1';
-
-    el.btnHeaderRecord.addEventListener('click', () => {
-      if (recordSession.active) stopRecording();
-      else startRecording();
-    });
-    el.btnStartRecord.addEventListener('click', startRecording);
-    el.btnStopRecord.addEventListener('click', stopRecording);
 
     [el.logFromInput, el.logToInput, el.logTypeFilter, el.logGroupToggle].forEach(ctrl => {
       ctrl.addEventListener('input', renderLogTable);
@@ -2615,13 +2474,6 @@ import {
         renderLogTable();
       });
     }
-
-    el.btnFilterSession.addEventListener('click', () => {
-      if (!recordSession.start) return;
-      el.logFromInput.value = toDateTimeLocal(recordSession.start);
-      el.logToInput.value = recordSession.end ? toDateTimeLocal(recordSession.end) : '';
-      renderLogTable();
-    });
 
     el.btnFilterToday.addEventListener('click', () => {
       const startOfDay = new Date();
@@ -2761,10 +2613,6 @@ import {
     setTab('calc');
     renderCompareTable();
     renderFactoryCatalog();
-    if (recordSession.active && recordSession.start) {
-      el.logFromInput.value = toDateTimeLocal(recordSession.start);
-      el.logToInput.value = '';
-    }
     if (el.svgDetails && window.innerWidth < 1024) {
       el.svgDetails.open = false;
     }

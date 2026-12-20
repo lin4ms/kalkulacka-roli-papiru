@@ -95,11 +95,6 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button id="btnHeaderRecord" type="button"
-          class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
-          <span id="headerRecDot" class="inline-block w-2 h-2 rounded-full bg-[var(--error)]"></span>
-          <span id="headerRecLabel">Spustit záznam</span>
-        </button>
         <button id="btnHeaderCloud" type="button" title="Cloudová záloha (Google / Firebase)"
           class="px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer flex items-center gap-1.5">
           <span id="headerCloudDot" class="inline-block w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
@@ -907,42 +902,6 @@
     <div id="tab-log" class="hidden space-y-4">
 
       <!-- Session Start / Stop Controls -->
-      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Záznam dotazů a výpočtů (Start &rarr; Konec)</h2>
-            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-              Zapisují se pouze výpočty potvrzené tlačítkem <strong>„✓ Potvrdit do záznamu“</strong> (překlikávání parametrů se samo nezapisuje). Můžete spustit relaci od teď &rarr; konečný bod nebo filtrovat podle data.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button id="btnStartRecord" type="button"
-              class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-              ● Spustit záznam od teď
-            </button>
-            <button id="btnStopRecord" type="button" disabled
-              class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
-              ■ Ukončit záznam (konečný bod)
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-            <div class="text-[var(--muted-foreground)]">Stav relace</div>
-            <div id="logSessionStatus" class="font-semibold text-[var(--foreground)] mt-0.5">Neaktivní (ukládají se jen potvrzené výpočty)</div>
-          </div>
-          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-            <div class="text-[var(--muted-foreground)]">Začátek relace (Od)</div>
-            <div id="logSessionStartText" class="font-mono tabular-nums font-medium text-[var(--foreground)] mt-0.5">—</div>
-          </div>
-          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-            <div class="text-[var(--muted-foreground)]">Konečný bod relace (Do)</div>
-            <div id="logSessionEndText" class="font-mono tabular-nums font-medium text-[var(--foreground)] mt-0.5">—</div>
-          </div>
-        </div>
-      </section>
-
       <!-- Date Range Filter & Export -->
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-5 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
@@ -974,7 +933,6 @@
             </select>
           </label>
           <div class="flex flex-wrap gap-1.5">
-            <button id="btnFilterSession" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Relace</button>
             <button id="btnFilterToday" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Dnes</button>
             <button id="btnFilterAll" type="button" class="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Vše</button>
           </div>
@@ -1149,28 +1107,22 @@
 
       <!-- Recording Rolls (Main Workflow) -->
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
-        <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Jak funguje nahrávání rolí (Start &rarr; Konec)</h3>
+        <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Jak funguje ukládání rolí</h3>
         <p class="text-xs text-[var(--muted-foreground)]">
           Aplikace <strong>nikdy nezapisuje</strong> pouhé překlikávání parametrů — můžete si tedy nanečisto zkoušet různé průměry nebo papíry. Do záznamu se uloží jen to, co výslovně potvrdíte.
         </p>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
-            <div class="font-semibold text-[var(--foreground)]">Krok 1: Spustit záznam</div>
-            <p class="text-[var(--muted-foreground)]">
-              Klikněte v horní liště na <strong>Spustit záznam</strong> (nebo v záložce <strong>4. Záznam &amp; Export</strong> na <strong>● Spustit záznam od teď</strong>). Tím se označí počáteční čas relace a červená tečka začne blikat.
-            </p>
-          </div>
-          <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
-            <div class="font-semibold text-[var(--foreground)]">Krok 2: Vybrat papír a potvrdit roli</div>
+            <div class="font-semibold text-[var(--foreground)]">Krok 1: Vybrat papír a potvrdit roli</div>
             <p class="text-[var(--muted-foreground)]">
               V záložce <strong>1. Přepočet role</strong> si vyfiltrujte účel (<em>Tiskopisy / Kotoučky / Sáčky</em>) nebo napište název do vyhledávání. Zadejte průměr či návin a uložte tlačítkem <strong>✓ Potvrdit do záznamu</strong> (na mobilu přímo ve spodní liště <strong>✓ Uložit roli</strong>). Máte-li 3 stejné role, klikněte 3×.
             </p>
           </div>
           <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
-            <div class="font-semibold text-[var(--foreground)]">Krok 3: Ukončit záznam (konečný bod)</div>
+            <div class="font-semibold text-[var(--foreground)]">Krok 2: Zkontrolovat souhrn a exportovat</div>
             <p class="text-[var(--muted-foreground)]">
-              Po zadání všech rolí klikněte na <strong>Ukončit záznam</strong> v horní liště nebo v záložce 4. Relace se uzavře, filtr <em>Od – Do</em> se automaticky nastaví na tuto relaci a přejdete rovnou k sumarizaci a exportu.
+              V záložce <strong>4. Záznam &amp; Export</strong> uvidíte všechny potvrzené role rovnou sečtené podle typu a šířky. Pomocí filtrů <em>Od – Do</em>, <em>Dnes</em> nebo <em>Vše</em> vyberte období a stáhněte si tabulku přes <strong>Export CSV</strong>.
             </p>
           </div>
         </div>
