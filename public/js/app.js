@@ -183,6 +183,10 @@ import {
       btnCloudSyncNow: document.getElementById('btnCloudSyncNow'),
       btnCloudSignOut: document.getElementById('btnCloudSignOut'),
       cloudStatusText: document.getElementById('cloudStatusText'),
+      authPromptModal: document.getElementById('authPromptModal'),
+      btnModalCloudSignIn: document.getElementById('btnModalCloudSignIn'),
+      btnModalSkipAuth: document.getElementById('btnModalSkipAuth'),
+      authModalStatus: document.getElementById('authModalStatus'),
 
       paperCatFilter: document.getElementById('paperCatFilter'),
       paperSearchInput: document.getElementById('paperSearchInput'),
@@ -2069,11 +2073,35 @@ import {
       }
     }
 
+    const STORAGE_SKIP_AUTH_KEY = 'paper_roll_calc_skip_auth_v1';
+    let authPromptHandled = false;
+
+    function showAuthPromptModal() {
+      if (!el.authPromptModal) return;
+      if (el.authModalStatus) el.authModalStatus.classList.add('hidden');
+      el.authPromptModal.classList.remove('hidden');
+    }
+
+    function hideAuthPromptModal() {
+      if (!el.authPromptModal) return;
+      el.authPromptModal.classList.add('hidden');
+    }
+
     function initCloudBackup() {
       onCloudAuthChange((user) => {
         updateCloudUi();
         if (user) {
+          authPromptHandled = true;
+          hideAuthPromptModal();
+          try { localStorage.removeItem(STORAGE_SKIP_AUTH_KEY); } catch {}
           runCloudSync();
+        } else if (!authPromptHandled) {
+          authPromptHandled = true;
+          let skipped = false;
+          try { skipped = localStorage.getItem(STORAGE_SKIP_AUTH_KEY) === '1'; } catch {}
+          if (!skipped) {
+            showAuthPromptModal();
+          }
         }
       });
     }
@@ -2361,16 +2389,38 @@ import {
     const handleCloudSignIn = async () => {
       try {
         updateCloudUi('Otevírám přihlášení Google…');
+        if (el.authModalStatus && el.authPromptModal && !el.authPromptModal.classList.contains('hidden')) {
+          el.authModalStatus.textContent = 'Otevírám přihlášení Google…';
+          el.authModalStatus.className = 'text-xs px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]';
+          el.authModalStatus.classList.remove('hidden');
+        }
         await signInCloud();
       } catch (err) {
         if (err && err.code === 'auth/popup-closed-by-user') {
           updateCloudUi();
+          if (el.authModalStatus) el.authModalStatus.classList.add('hidden');
           return;
         }
         console.error('Google Sign-In error:', err);
-        updateCloudUi(`Přihlášení se nezdařilo (${err?.code || 'chyba'}). Povolte vyskakovací okna a zkuste znovu.`, true);
+        const msg = `Přihlášení se nezdařilo (${err?.code || 'chyba'}). Povolte vyskakovací okna a zkuste znovu.`;
+        updateCloudUi(msg, true);
+        if (el.authModalStatus && el.authPromptModal && !el.authPromptModal.classList.contains('hidden')) {
+          el.authModalStatus.textContent = msg;
+          el.authModalStatus.className = 'text-xs px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--error)] text-[var(--error)] font-medium';
+          el.authModalStatus.classList.remove('hidden');
+        }
       }
     };
+
+    if (el.btnModalCloudSignIn) {
+      el.btnModalCloudSignIn.addEventListener('click', handleCloudSignIn);
+    }
+    if (el.btnModalSkipAuth) {
+      el.btnModalSkipAuth.addEventListener('click', () => {
+        try { localStorage.setItem(STORAGE_SKIP_AUTH_KEY, '1'); } catch {}
+        hideAuthPromptModal();
+      });
+    }
 
     if (el.btnHeaderCloud) {
       el.btnHeaderCloud.addEventListener('click', () => {
@@ -2383,6 +2433,7 @@ import {
     if (el.btnCloudSignOut) {
       el.btnCloudSignOut.addEventListener('click', async () => {
         try {
+          try { localStorage.setItem(STORAGE_SKIP_AUTH_KEY, '1'); } catch {}
           await signOutCloud();
           lastCloudSyncAt = null;
           updateCloudUi('Odhlášeno z cloudu (lokální záznamy zůstávají v prohlížeči).');

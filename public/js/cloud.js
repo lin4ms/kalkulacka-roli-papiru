@@ -4,6 +4,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
@@ -34,6 +36,10 @@ const provider = new GoogleAuthProvider();
 
 let currentUser = null;
 
+getRedirectResult(auth).catch((err) => {
+  console.warn('Redirect sign-in check:', err?.code || err);
+});
+
 export function getCloudUser() {
   return currentUser;
 }
@@ -46,9 +52,17 @@ export function onCloudAuthChange(cb) {
 }
 
 export async function signInCloud() {
-  const result = await signInWithPopup(auth, provider);
-  currentUser = result.user;
-  return currentUser;
+  try {
+    const result = await signInWithPopup(auth, provider);
+    currentUser = result.user;
+    return currentUser;
+  } catch (err) {
+    if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
+  }
 }
 
 export async function signOutCloud() {

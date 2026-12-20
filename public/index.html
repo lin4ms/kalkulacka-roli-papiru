@@ -1284,6 +1284,33 @@
     </div>
   </div>
 
+  <!-- First-Launch Cloud Sign-In Modal -->
+  <div id="authPromptModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--secondary)] px-2.5 py-1 rounded-full">
+          <span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+          Cloudová záloha &amp; synchronizace
+        </div>
+        <h3 class="text-base font-semibold text-[var(--foreground)]">Přihlásit se před začátkem?</h3>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          Přihlaste se přes svůj <strong>Google účet</strong>, aby se všechny potvrzené role automaticky ukládaly do cloudu a byly hned vidět na telefonu i počítači.
+        </p>
+      </div>
+      <div id="authModalStatus" class="hidden text-xs px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]"></div>
+      <div class="space-y-2 pt-1">
+        <button id="btnModalCloudSignIn" type="button"
+          class="w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer shadow-sm">
+          Přihlásit se přes Google
+        </button>
+        <button id="btnModalSkipAuth" type="button"
+          class="w-full min-h-[40px] px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Pokračovat bez přihlášení (jen v tomto zařízení)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Sticky Mobile Bottom Action Bar (Inventory Mode) -->
   <div id="mobileActionBar" class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur px-3 py-2.5 shadow-lg">
     <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
